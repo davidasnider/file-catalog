@@ -593,9 +593,13 @@ def main():
                 st.divider()
 
             # 3. Extraction Tasks Section (Bottom)
+            # Compute each task's status color once: get_task_status_color parses the
+            # (potentially large) result_data JSON, and both sorting and rendering need it.
+            task_colors = {t.id: get_task_status_color(t) for t in main_tasks}
+
             # Visually sort the tasks so Extractors appear before Analyzers, and skipped tasks go to the bottom
             def task_sort_key(t):
-                is_skipped = get_task_status_color(t) == "⚪"
+                is_skipped = task_colors[t.id] == "⚪"
                 if t.task_name == METADATA_EXTRACTOR_NAME:
                     order = 0
                 elif t.task_name == TEXT_EXTRACTOR_NAME:
@@ -616,9 +620,7 @@ def main():
                 )
             else:
                 for task in tasks:
-                    # Compute once: get_task_status_color parses the (potentially
-                    # large) result_data JSON, so avoid parsing it twice per task.
-                    status_color = get_task_status_color(task)
+                    status_color = task_colors[task.id]
                     is_skipped = status_color == "⚪"
                     with st.expander(
                         f"{status_color} {task.task_name} (v{task.plugin_version})",
