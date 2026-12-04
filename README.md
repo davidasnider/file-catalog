@@ -57,10 +57,6 @@ The scanner can be configured via environment variables (in a `.env` file) or CL
 ### Key Configuration Options:
 Configuration is centrally managed via `pydantic-settings` in `src/core/config.py`. The `update_config_from_cli` utility function is designed to patch the global `config` object with CLI arguments, applying only non-`None` values that correspond to existing attributes in the `Settings` class.
 - `LLM_PROVIDER` / `VISION_PROVIDER`: Choose `openai`, `mlx`, `llama_cpp`, or `gemini` (defaults to `openai`).
-- `USE_DOCUMENT_AI`: Enable Google Cloud Document AI extraction.
-- `DOC_AI_PROCESSOR_ID`: Processor ID for Google Cloud Document AI.
-- `GOOGLE_CLOUD_PROJECT`: Google Cloud project ID for Document AI.
-- `DOCUMENT_AI_LOCATION`: Location for Document AI (e.g., 'us', 'eu').
 - `OPENAI_BASE_URL`: Base URL of the OpenAI-compatible endpoint when using the `openai` provider (default: `http://127.0.0.1:8000/v1`). Point this at your local vLLM, Ollama, or LM Studio server.
 - `OPENAI_API_KEY`: API key sent with each request to the OpenAI-compatible endpoint (no default).
   Required when using the `openai` provider: if neither this setting nor the `OPENAI_API_KEY`
