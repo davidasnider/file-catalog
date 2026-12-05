@@ -6,3 +6,12 @@ module import is side-effect free (no model loading, no DB init), so pure helper
 `display_image_iterm2` are trivially unit-testable (added 11 tests in
 `tests/test_inspect_file_formatting.py`). Remaining untested: `get_matching_files()` /
 `get_file_info()` (DB path-exact/endswith/basename matching) and `print_rich_analysis()`.
+## 2026-12-05 - get_matching_files() DB matching cascade tested
+**Learning:** Added tests/test_inspect_file_matching.py covering get_matching_files()
+(exact path / suffix fragment / basename fallback cascade, empty-result + get_file_info
+None case, malformed task JSON -> {"data": {}}). Pattern that works: sync fixture that
+mock.patch.object's `inspect_file_module.async_session_maker` with a sessionmaker over the
+conftest `test_engine`, then open sessions per test (`async with maker() as s:`). Avoid
+opening a setup session across the yield — StaticPool in-memory SQLite is shared. Still
+untested in inspect_file.py: get_file_info happy path (partially covered now) and the
+rich-print helpers.
