@@ -1,15 +1,16 @@
 """Tests for the database matching cascade in src/scripts/inspect_file.py."""
 
 import json
+from pathlib import Path
 from unittest import mock
+
+import pytest
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import sessionmaker
 
-import pytest
-
 import src.scripts.inspect_file as inspect_file_module
-from src.scripts.inspect_file import get_matching_files, get_file_info
-from src.db.models import Document, AnalysisTask, DocumentStatus, TaskStatus
+from src.db.models import AnalysisTask, Document, DocumentStatus, TaskStatus
+from src.scripts.inspect_file import get_file_info, get_matching_files
 
 
 @pytest.fixture
@@ -51,6 +52,33 @@ async def test_exact_path_match_returns_analysis_results(patched_maker):
     assert info["document"]["path"] == "/data/docs/notes/report.pdf"
     assert info["analysis_results"]["TextExtractor"]["data"] == {"text": "hello world"}
     assert info["analysis_results"]["TextExtractor"]["status"] == TaskStatus.COMPLETED
+
+
+@pytest.mark.asyncio
+async def test_exact_match_takes_precedence_over_suffix(patched_maker):
+    query = "/data/report.pdf"
+    # get_matching_files resolves the queried path before comparing, so store
+    # the exact document at the resolved absolute path.
+    exact = await _add_document(patched_maker, str(Path(query).resolve()))
+    # A looser candidate that only matches the suffix step (and basename).
+    await _add_document(patched_maker, f"/other{query}")
+
+    matches = await get_matching_files(query)
+
+    # If the exact-match step were broken, the suffix step would return both.
+    assert [m["document"]["id"] for m in matches] == [exact.id]
+
+
+@pytest.mark.asyncio
+async def test_suffix_match_takes_precedence_over_basename(patched_maker):
+    frag = await _add_document(patched_maker, "/data/docs/notes/report.pdf")
+    # A candidate that only matches the basename fallback step.
+    await _add_document(patched_maker, "/other/archive/report.pdf")
+
+    matches = await get_matching_files("docs/notes/report.pdf")
+
+    # If the suffix step were broken, the basename fallback would return both.
+    assert [m["document"]["id"] for m in matches] == [frag.id]
 
 
 @pytest.mark.asyncio
