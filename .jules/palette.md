@@ -65,3 +65,13 @@ plain `Console()` may still be writing to stdout.
 pattern; check any script whose error path does `console.print(...)` + `return` before
 assuming it signals failure correctly. The scanner.py --help epilog (B-6) is still an
 open, known-good candidate.
+
+## 2026-12-05 - Added example epilog to scanner.py --help
+**Learning:** The long-open B-6 candidate (scanner.py --help epilog) is now done.
+Note: argparse's default HelpFormatter collapses newlines in `epilog=` via
+textwrap.fill; you must also pass
+`formatter_class=argparse.RawDescriptionHelpFormatter` to keep example lines
+on separate lines. That formatter only affects description/epilog, not option help.
+**Action:** CLI B-6 is no longer an open candidate in src/scanner.py. Other
+scripts (inspect_file.py, delete_duplicates.py, report_failures.py) do not yet
+have example epilogs if you want a follow-up run.

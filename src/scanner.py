@@ -1528,7 +1528,15 @@ async def run_standalone_judge():
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Scan a directory and run LLM analysis pipeline."
+        description="Scan a directory and run LLM analysis pipeline.",
+        epilog=(
+            "Examples:\n"
+            "  python src/scanner.py /path/to/files --concurrency 4\n"
+            "  python src/scanner.py /path/to/files --clean\n"
+            "  python src/scanner.py '/path/to/files' --mime-type 'image/'\n"
+            "  python src/scanner.py --judge\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "directory",
