@@ -10,8 +10,8 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     use_cloud_fallback: bool = False
     use_document_ai: bool = False
-    llm_model_path: str = "mlx-community/Qwen3.6-35B-A3B-4bit"
-    vision_model_path: str = "mlx-community/Qwen3.6-35B-A3B-4bit"
+    llm_model_path: str = "qwen-default"
+    vision_model_path: str = "qwen-default"
     vision_max_pixels: PositiveInt = Field(
         default=1048576,
         gt=0,
