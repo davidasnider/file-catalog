@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     openai_api_key: str | None = None
     use_cloud_fallback: bool = False
     use_document_ai: bool = False
+    # Server-side alias for the OpenAI-compatible endpoint; for mlx/llama_cpp set
+    # a real HF repo or local path.
     llm_model_path: str = "qwen-default"
     vision_model_path: str = "qwen-default"
     vision_max_pixels: PositiveInt = Field(
