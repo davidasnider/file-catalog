@@ -89,3 +89,16 @@ text_extractor regex, TaskEngine commit cadence, and startup os.path.exists cand
 ## 2026-12-03 - app.py task color memoization completed
 **Learning:** The detail view now computes `get_task_status_color` once per task via a `{t.id: color}` dict before sorting; both the sort key and the render loop do dict lookups. Remaining waste (not fixed, deliberately out of scope): for COMPLETED tasks with result_data the same JSON is still parsed a 3rd time by the render loop's `json.loads(task.result_data)` at ~app.py:631 — sharing the parsed dict with the color logic needs a larger restructure. `scanner.py` main-loop queries are already batched; task_engine `session.get` calls remain identity-map hits, not round trips.
 **Action:** If revisiting app.py detail-view performance, the only remaining per-task JSON parse to eliminate is reusing one parsed result_data dict for both coloring and rendering.
+
+## 2026-12-07 - app.py detail view now parses result_data once per task
+**Learning:** The remaining double-parse flagged in the 2026-12-03 entry is fixed:
+`_load_result_data(task)` parses each task's `result_data` once into a
+`{task_id: parsed_or_None}` dict, shared by `get_task_status_color(t, parsed_data=...)`
+(and the sort key) and the render loop. The `_UNSET` sentinel distinguishes "not
+supplied" from "parse failed (None)". The render loop's visualization chain was kept
+at its original indent by wrapping it in an `else:` instead of dedenting, which keeps
+the diff small.
+**Action:** The app.py detail view no longer has per-task JSON parse waste. Remaining
+low-value candidates: `inspect_file.py::get_matching_files` per-doc task query (CLI,
+rarely matches >1 file) and the smart-filter JSON parses in app.py's list view (only
+run when a smart filter is selected). Skip both unless bigger wins are exhausted.

@@ -103,6 +103,42 @@ def test_get_task_status_color_deterministic_for_repeated_calls():
         assert get_task_status_color(failed_extraction) == "🔴"
 
 
+def test_get_task_status_color_reuses_pre_parsed_data():
+    """Passing parsed_data must yield the same colors as parsing result_data itself.
+
+    The dashboard parses each task's result_data JSON once and shares the payload
+    between the color logic and the render loop, so both paths must agree.
+    """
+    from app import _load_result_data, get_task_status_color
+    from src.db.models import TaskStatus
+
+    skipped = AnalysisTask(
+        document_id=1,
+        task_name="Summarizer",
+        status=TaskStatus.COMPLETED,
+        result_data='{"skipped": true, "reason": "small file"}',
+    )
+    failed_extraction = AnalysisTask(
+        document_id=1,
+        task_name="TextExtractor",
+        status=TaskStatus.COMPLETED,
+        result_data='{"extracted": false}',
+    )
+    malformed = AnalysisTask(
+        document_id=1,
+        task_name="Broken",
+        status=TaskStatus.COMPLETED,
+        result_data="{not valid json",
+    )
+
+    for task in (skipped, failed_extraction, malformed):
+        parsed = _load_result_data(task)
+        assert get_task_status_color(task) == get_task_status_color(
+            task, parsed_data=parsed
+        )
+    assert _load_result_data(malformed) is None
+
+
 def _build_test_db(task_configs):
     engine = create_async_engine("sqlite+aiosqlite:///:memory:", echo=False)
 
