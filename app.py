@@ -195,22 +195,35 @@ def get_status_color(status_str: str) -> str:
     return color_map.get(status_base, "⚪")
 
 
-def get_task_status_color(task: AnalysisTask) -> str:
+# Sentinel to distinguish "no pre-parsed data supplied" from "parse failed" (None).
+_UNSET = object()
+
+
+def _load_result_data(task: AnalysisTask):
+    """Parse a task's result_data JSON once. Returns None if absent or malformed."""
+    if not task.result_data:
+        return None
+    try:
+        return json.loads(task.result_data)
+    except json.JSONDecodeError:
+        return None
+
+
+def get_task_status_color(task: AnalysisTask, parsed_data=_UNSET) -> str:
     status_base = (
         task.status.name.split(".")[-1] if "." in task.status.name else task.status.name
     )
 
     if status_base == "COMPLETED" and task.result_data:
-        try:
-            data = json.loads(task.result_data)
+        # Reuse a pre-parsed payload when the caller already parsed result_data.
+        data = _load_result_data(task) if parsed_data is _UNSET else parsed_data
+        if data is not None:
             if data.get("skipped"):
                 return "⚪"
 
             # If an extractor explicitly tried but found NO text (and didn't gracefully skip), alert as RED.
             if "extracted" in data and not data.get("extracted"):
                 return "🔴"
-        except json.JSONDecodeError:
-            pass
 
     return get_status_color(task.status.name)
 
@@ -593,9 +606,13 @@ def main():
                 st.divider()
 
             # 3. Extraction Tasks Section (Bottom)
-            # Compute each task's status color once: get_task_status_color parses the
-            # (potentially large) result_data JSON, and both sorting and rendering need it.
-            task_colors = {t.id: get_task_status_color(t) for t in main_tasks}
+            # Parse each task's result_data JSON once: both the status-color logic
+            # and the render loop below need it, and result_data can hold large text.
+            task_parsed = {t.id: _load_result_data(t) for t in main_tasks}
+            task_colors = {
+                t.id: get_task_status_color(t, parsed_data=task_parsed[t.id])
+                for t in main_tasks
+            }
 
             # Visually sort the tasks so Extractors appear before Analyzers, and skipped tasks go to the bottom
             def task_sort_key(t):
@@ -629,10 +646,14 @@ def main():
                         if task.status.name == "FAILED":
                             st.error(f"**Error:** {task.error_message}")
                         elif task.result_data:
-                            try:
-                                data = json.loads(task.result_data)
+                            # Reuse the payload parsed once above (shared with color logic).
+                            data = task_parsed[task.id]
 
-                                # Formatted visualizations based on plugin type
+                            # Formatted visualizations based on plugin type
+                            if data is None:
+                                st.warning("Failed to parse result data.")
+                                st.code(task.result_data)
+                            else:
                                 if task.task_name == "EstateAnalyzer":
                                     if data.get("skipped"):
                                         st.warning(
@@ -708,9 +729,6 @@ def main():
                                                     st.markdown(
                                                         f"**{k.replace('_', ' ').title()}**: {v}"
                                                     )
-                            except json.JSONDecodeError:
-                                st.warning("Failed to parse result data.")
-                                st.code(task.result_data)
                         else:
                             st.warning(
                                 "No result data available. The task may still be "
