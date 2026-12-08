@@ -15,3 +15,10 @@ conftest `test_engine`, then open sessions per test (`async with maker() as s:`)
 opening a setup session across the yield — StaticPool in-memory SQLite is shared. Still
 untested in inspect_file.py: get_file_info happy path (partially covered now) and the
 rich-print helpers.
+
+## 2026-12-08 - invalidate_failed_tasks.py now covered
+**Learning:** `src/scripts/invalidate_failed_tasks.py` had zero tests; added
+tests/test_invalidate_failed_tasks.py (8 tests) covering filters, dry-run and status reset.
+Pattern: patch BOTH `async_session_maker` AND `init_db` via mock.patch.object on the imported
+module (patching "src.db.engine.init_db" by string does not affect the module's imported
+reference). Untested scripts remaining: perf_test_llms.py, scan_text_failures.py.
