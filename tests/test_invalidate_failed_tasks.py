@@ -149,6 +149,20 @@ async def test_status_filter_completed_targets_only_completed_tasks(patched_make
 
 
 @pytest.mark.asyncio
+async def test_document_reset_only_when_failed_or_completed(patched_maker):
+    done = await _add_doc(patched_maker, "/data/done.txt", DocumentStatus.COMPLETED)
+    # ANALYZING represents an in-flight document (no PROCESSING state exists).
+    busy = await _add_doc(patched_maker, "/data/busy.txt", DocumentStatus.ANALYZING)
+    await _add_task(patched_maker, done.id, status=TaskStatus.COMPLETED)
+    await _add_task(patched_maker, busy.id, status=TaskStatus.COMPLETED)
+
+    await invalidate_tasks(status_filter="COMPLETED")
+
+    assert (await _fetch_doc(patched_maker, done.id)).status == DocumentStatus.PENDING
+    assert (await _fetch_doc(patched_maker, busy.id)).status == DocumentStatus.ANALYZING
+
+
+@pytest.mark.asyncio
 async def test_no_matches_is_a_safe_noop(patched_maker):
     doc = await _add_doc(patched_maker, "/data/a.txt", DocumentStatus.PENDING)
     task = await _add_task(patched_maker, doc.id, status=TaskStatus.COMPLETED)
