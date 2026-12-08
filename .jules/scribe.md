@@ -7,3 +7,9 @@ README/AGENTS.md verified accurate against src/core/config.py on this run. Note:
 DOC_AI_PROCESSOR_ID is read via os.getenv, NOT a Settings field; everything else maps
 to pydantic-settings attributes. AGENTS.md script/CLI claims (flags in scanner.py,
 argparse of all 7 utility scripts) also verified correct.
+
+## 2026-12-08 - Missing invalidate_failed_tasks section in scripts README
+**Learning:** The main README's "Utility Scripts" pointer lists Task Invalidation as covered by
+src/scripts/README.md, but that file lacked a section for invalidate_failed_tasks.py — added one.
+src/scripts/README.md is the canonical script reference; always cross-check its section list against
+`ls src/scripts/` for missing scripts.
