@@ -75,3 +75,10 @@ on separate lines. That formatter only affects description/epilog, not option he
 **Action:** CLI B-6 is no longer an open candidate in src/scanner.py. Other
 scripts (inspect_file.py, delete_duplicates.py, report_failures.py) do not yet
 have example epilogs if you want a follow-up run.
+
+## 2026-12-08 - Added example epilog to report_failures.py --help
+**Learning:** The 2026-12-05 journal note listed inspect_file.py, delete_duplicates.py
+and report_failures.py as scripts without example epilogs. report_failures.py is now done.
+**Action:** Remaining B-6 candidates: inspect_file.py and delete_duplicates.py (if they
+lack epilogs). Also still open: audit remaining directory-taking scripts for the
+console.print + return exit-0 pattern.
