@@ -160,7 +160,7 @@ The script prompts for confirmation before performing real deletions (unless `--
 ### 11. Task Invalidation (`invalidate_failed_tasks.py`)
 Finds tasks in the database matching your filters and resets them to `PENDING`, along with
 their parent documents, so they are re-scanned by the pipeline. Supports dry-runs and filters
-by task name, error message sub-string, MIME type prefix, and task status.
+by task name, error message sub-string, MIME type sub-string, and task status.
 
 **Examples:**
 ```bash
@@ -174,7 +174,7 @@ python -m src.scripts.invalidate_failed_tasks --status COMPLETED --error "timeou
 **Flags:**
 - `--task`: Filter by specific task name (e.g. `EmailParser`, `Summarizer`)
 - `--error`: Filter by sub-string in error message
-- `--mime`: Filter by MIME type prefix (e.g. `message/rfc822`)
+- `--mime`: Filter by MIME type sub-string (e.g. `message/rfc822`)
 - `--status`: Filter by task status to invalidate, `FAILED` (default) or `COMPLETED`
 - `--dry-run`: Print matching records without making changes
 
