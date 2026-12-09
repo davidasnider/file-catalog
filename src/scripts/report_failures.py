@@ -246,7 +246,16 @@ async def report_failures(output_format="table", task_filter=None, ext_filter=No
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Report pipeline failures")
+    parser = argparse.ArgumentParser(
+        description="Report pipeline failures",
+        epilog=(
+            "Examples:\n"
+            "  python -m src.scripts.report_failures\n"
+            "  python -m src.scripts.report_failures --task TextExtractor\n"
+            "  python -m src.scripts.report_failures --ext .pdf --format json\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     parser.add_argument(
         "--format", choices=["table", "json"], default="table", help="Output format"
     )
