@@ -22,3 +22,11 @@ tests/test_invalidate_failed_tasks.py (8 tests) covering filters, dry-run and st
 Pattern: patch BOTH `async_session_maker` AND `init_db` via mock.patch.object on the imported
 module (patching "src.db.engine.init_db" by string does not affect the module's imported
 reference). Untested scripts remaining: perf_test_llms.py, scan_text_failures.py.
+
+## 2026-12-10 - scan_text_failures.py now covered
+**Learning:** `src/scripts/scan_text_failures.py` had zero tests; added
+tests/test_scan_text_failures.py (5 tests) covering the invalid-directory guard, hidden-file
+skipping, `--limit`, success/failure counting by MIME type and the all-success message.
+Pattern: mock.patch.object on the imported module for `TextExtractorPlugin` (fake class with
+scripted async analyze) and `detect_file_type`; the script builds its own rich Console, so
+assertions use pytest's capsys on plain stdout text. Remaining untested scripts: perf_test_llms.py.
