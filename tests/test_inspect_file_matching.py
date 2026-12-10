@@ -117,6 +117,44 @@ async def test_no_match_returns_empty_list_and_none_info(patched_maker):
 
 
 @pytest.mark.asyncio
+async def test_multiple_matches_each_get_their_own_tasks(patched_maker):
+    """Batched task fetching must map tasks back to the right document."""
+    doc_a = await _add_document(patched_maker, "/data/docs/report.pdf")
+    doc_b = await _add_document(patched_maker, "/data/archive/report.pdf")
+    async with patched_maker() as session:
+        session.add(
+            AnalysisTask(
+                document_id=doc_a.id,
+                task_name="TextExtractor",
+                status=TaskStatus.COMPLETED,
+                result_data=json.dumps({"text": "doc a text"}),
+            )
+        )
+        session.add(
+            AnalysisTask(
+                document_id=doc_b.id,
+                task_name="Summarizer",
+                status=TaskStatus.COMPLETED,
+                result_data=json.dumps({"summary": "doc b summary"}),
+            )
+        )
+        await session.commit()
+
+    matches = await get_matching_files("report.pdf")
+
+    assert len(matches) == 2
+    by_id = {m["document"]["id"]: m for m in matches}
+    assert list(by_id[doc_a.id]["analysis_results"]) == ["TextExtractor"]
+    assert by_id[doc_a.id]["analysis_results"]["TextExtractor"]["data"] == {
+        "text": "doc a text"
+    }
+    assert list(by_id[doc_b.id]["analysis_results"]) == ["Summarizer"]
+    assert by_id[doc_b.id]["analysis_results"]["Summarizer"]["data"] == {
+        "summary": "doc b summary"
+    }
+
+
+@pytest.mark.asyncio
 async def test_malformed_task_json_yields_empty_data(patched_maker):
     doc = await _add_document(patched_maker, "/data/docs/broken.pdf")
     async with patched_maker() as session:

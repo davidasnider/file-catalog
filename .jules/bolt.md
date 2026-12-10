@@ -102,3 +102,15 @@ the diff small.
 low-value candidates: `inspect_file.py::get_matching_files` per-doc task query (CLI,
 rarely matches >1 file) and the smart-filter JSON parses in app.py's list view (only
 run when a smart filter is selected). Skip both unless bigger wins are exhausted.
+
+## 2026-12-10 - inspect_file.py N+1 task fetch batched
+**Learning:** `src/scripts/inspect_file.py::get_matching_files` ran one task query per
+matched document. The suffix/basename fallback steps can match many documents (e.g. a bare
+filename like "report.pdf" across the whole catalog), so this was a real N+1, not just a
+single-file CLI path. It is now batched with chunked `IN()` (900) and a dict keyed by
+document_id; per-document task order is unchanged (rowid order preserved).
+**Action:** The known low-value candidates from the 2026-12-07 entry are now exhausted
+(inspect_file N+1 fixed). Remaining: app.py smart-filter JSON parses (only run when a smart
+filter is selected) — still low value; skip unless something bigger appears. scanner.py,
+task_engine.py, fts.py and app.py detail/list views are all well optimized; don't re-audit
+them from scratch.
