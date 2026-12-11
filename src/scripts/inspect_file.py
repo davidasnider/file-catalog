@@ -576,12 +576,24 @@ async def get_matching_files(path: str) -> list[Dict[str, Any]]:
         if not docs:
             return []
 
+        # Batch-fetch tasks for all matched documents in one query instead of
+        # one round trip per document (N+1). Chunked to respect SQLite's
+        # parameter limit; normally a single query.
+        tasks_by_doc: Dict[int, list] = {doc.id: [] for doc in docs}
+        doc_ids = [doc.id for doc in docs]
+        chunk_size = 900
+        for i in range(0, len(doc_ids), chunk_size):
+            task_result = await session.execute(
+                select(AnalysisTask).where(
+                    AnalysisTask.document_id.in_(doc_ids[i : i + chunk_size])
+                )
+            )
+            for task in task_result.scalars().all():
+                tasks_by_doc[task.document_id].append(task)
+
         all_infos = []
         for doc in docs:
-            # Get Tasks
-            task_stmt = select(AnalysisTask).where(AnalysisTask.document_id == doc.id)
-            task_result = await session.execute(task_stmt)
-            tasks = task_result.scalars().all()
+            tasks = tasks_by_doc[doc.id]
 
             info = {
                 "document": {
