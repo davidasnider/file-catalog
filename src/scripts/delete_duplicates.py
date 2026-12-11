@@ -169,7 +169,13 @@ def main():
     _setup_logging()
 
     parser = argparse.ArgumentParser(
-        description="Find and delete duplicate files based on SHA-256 hashes, keeping the one with the shortest path."
+        description="Find and delete duplicate files based on SHA-256 hashes, keeping the one with the shortest path.",
+        epilog=(
+            "Examples:\n"
+            "  python -m src.scripts.delete_duplicates /path/to/files --dry-run\n"
+            "  python -m src.scripts.delete_duplicates /path/to/files --yes\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "directory", type=str, help="Path to the directory to scan for duplicates."
