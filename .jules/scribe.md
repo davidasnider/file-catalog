@@ -13,3 +13,10 @@ argparse of all 7 utility scripts) also verified correct.
 src/scripts/README.md, but that file lacked a section for invalidate_failed_tasks.py — added one.
 src/scripts/README.md is the canonical script reference; always cross-check its section list against
 `ls src/scripts/` for missing scripts.
+
+## 2026-12-12 - Stale --model-path flag in scripts README
+**Learning:** src/scripts/README.md documented a `--model-path` flag for perf_test_llms.py
+that does not exist (argparse only has `--dir`); models come from config (LLM_PROVIDER,
+LLM_MODEL_PATH). When auditing script docs, diff each README example's flags against the
+argparse add_argument list — this repo has had stale-flag bugs before. All other script
+flags verified accurate against argparse in this run.

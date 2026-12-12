@@ -53,15 +53,15 @@ python -m src.scripts.sync_fts
 ---
 
 ### 4. Performance Benchmarking (`perf_test_llms.py`)
-Test the inference speed and memory consumption of configured LLM providers (`mlx`, `llama_cpp`, `gemini`) on your local hardware.
+Test the inference speed and memory consumption of configured LLM providers (`mlx`, `llama_cpp`, `gemini`) on your local hardware. The provider and model are taken from the configuration (e.g., `LLM_PROVIDER`, `LLM_MODEL_PATH`).
 
 **Examples:**
 ```bash
-# Benchmark the default provider
+# Benchmark the configured provider using sample files in the current directory
 python -m src.scripts.perf_test_llms
 
-# Benchmark a specific model path
-python -m src.scripts.perf_test_llms --model-path "mlx-community/Meta-Llama-3.1-8B-Instruct-4bit"
+# Use sample text files from a specific directory
+python -m src.scripts.perf_test_llms --dir /path/to/sample/files
 ```
 
 ---
