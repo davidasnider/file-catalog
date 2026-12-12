@@ -82,3 +82,10 @@ and report_failures.py as scripts without example epilogs. report_failures.py is
 **Action:** Remaining B-6 candidates: inspect_file.py and delete_duplicates.py (if they
 lack epilogs). Also still open: audit remaining directory-taking scripts for the
 console.print + return exit-0 pattern.
+
+## 2026-12-11 - Added example epilog to delete_duplicates.py --help
+**Learning:** The 2026-12-08 journal note listed inspect_file.py and delete_duplicates.py
+as the remaining B-6 candidates. delete_duplicates.py is now done (epilog with --dry-run
+and --yes examples, using RawDescriptionHelpFormatter).
+**Action:** Remaining B-6 candidate: inspect_file.py (no epilog yet). Also still open:
+audit remaining directory-taking scripts for the console.print + return exit-0 pattern.
