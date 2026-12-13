@@ -13,9 +13,9 @@ This document outlines the requirements and architectural plan for completely re
 ## 1. Problem Statement & Motivation
 The current file catalog application is functional but has hit architectural limits:
 1. **File Type Recognition:** It does not reliably detect or understand all file types, leading to missed data or failed extraction.
-2. **State Management:** The queue-based multithreaded architecture incorrectly marks files as processed when tasks might have failed or hung, leading to an inconsistent manifest.
-3. **Tight Extensibility Coupling:** Adding a new file analysis plugin requires changes across multiple files (`main.py`, `app.py`, `src/ai_analyzer.py`, filters, and schemas).
-4. **LLM Performance:** Relying purely on Ollama is acceptable but `llama.cpp` or `vLLM` may offer significantly faster inference.
+1. **State Management:** The queue-based multithreaded architecture incorrectly marks files as processed when tasks might have failed or hung, leading to an inconsistent manifest.
+1. **Tight Extensibility Coupling:** Adding a new file analysis plugin requires changes across multiple files (`main.py`, `app.py`, `src/ai_analyzer.py`, filters, and schemas).
+1. **LLM Performance:** Relying purely on Ollama is acceptable but `llama.cpp` or `vLLM` may offer significantly faster inference.
 
 ### Goal
 Rebuild the application from the ground up to address robustness, extensibility, and performance issues while maintaining local-first, privacy-respecting AI document analysis.
@@ -44,12 +44,12 @@ Rebuild the application from the ground up to address robustness, extensibility,
 - **Problem:** Raw threaded queues (`queue.Queue`) frequently swallow exceptions, leave zombie threads, and fail to map state reliably.
 - **Solution:** Migrate the core pipeline from threading to an `asyncio` task group architecture with bounded semaphores. This ensures:
   1. Safe concurrency.
-  2. Immediate exception bubbling and capture.
-  3. Clean shutdown behavior via cancellation.
-  4. Robust resuming of interrupted scans through priority-based queue hydration (prioritizing unprocessed files first, then failed files, then partially processed/retrying files).
-  5. Optimal performance by offloading blocking file I/O operations to separate threads via `asyncio.to_thread`.
-  6. Optimized database querying at the Streamlit dashboard/query layer by leveraging SQLite's `json_each()` function to expand JSON arrays into rows. This allows batching queries efficiently, avoiding parameter limits (usually 999) without chunking, while maintaining a chunked `.in_()` clause fallback for non-SQLite backends.
-  7. Optimized Streamlit dashboard global metrics queries. It consolidates multiple sequential scalar queries into a single query using conditional aggregation (e.g., `func.sum(case(...))`), and avoids `SELECT DISTINCT` on enum columns by directly iterating Python Enums, which reduces database round-trips and lock contention.
+  1. Immediate exception bubbling and capture.
+  1. Clean shutdown behavior via cancellation.
+  1. Robust resuming of interrupted scans through priority-based queue hydration (prioritizing unprocessed files first, then failed files, then partially processed/retrying files).
+  1. Optimal performance by offloading blocking file I/O operations to separate threads via `asyncio.to_thread`.
+  1. Optimized database querying at the Streamlit dashboard/query layer by leveraging SQLite's `json_each()` function to expand JSON arrays into rows. This allows batching queries efficiently, avoiding parameter limits (usually 999) without chunking, while maintaining a chunked `.in_()` clause fallback for non-SQLite backends.
+  1. Optimized Streamlit dashboard global metrics queries. It consolidates multiple sequential scalar queries into a single query using conditional aggregation (e.g., `func.sum(case(...))`), and avoids `SELECT DISTINCT` on enum columns by directly iterating Python Enums, which reduces database round-trips and lock contention.
 
 ### 2.4 Dynamic Plugin Registry
 - **Problem:** "Multiple touchpoints" required to add a new analyzer.
@@ -84,16 +84,16 @@ Application configuration is centrally managed via `pydantic-settings` in `src/c
 ### Manual Verification
 - **End-to-End Test:**
   1. Initialize the new backend using a sample directory containing `.docx`, `.pdf`, `.jpg`, and an extensionless file.
-  2. Verify the SQLite database is populated with correct MIME types and states.
-  3. Validate that using `llama.cpp` backend works correctly and outputs the result faster (or with similar quality) to the existing V1 app.
+  1. Verify the SQLite database is populated with correct MIME types and states.
+  1. Validate that using `llama.cpp` backend works correctly and outputs the result faster (or with similar quality) to the existing V1 app.
 - **Plugin Test:**
   1. Drop a new dummy Python plugin into the plugins folder.
-  2. Verify it is executed in the pipeline without touching the main orchestration engine.
+  1. Verify it is executed in the pipeline without touching the main orchestration engine.
 
 ### 4. Maintenance & Utility Ecosystem
 - **Requirement:** The system must provide standalone utilities for data pre-processing and repository maintenance.
 - **Implementation:** A suite of scripts in `src/scripts/` handles:
   1. **Archive/Mailbox Extraction:** Converting `.zip` and `.mbox` files into ingestible formats.
-  2. **Deduplication:** A standalone `Duplicate Remover` to clean the filesystem before or after ingestion.
-  3. **Index Management:** Tools for manually syncing the FTS5 index and purging noise records (e.g., XML) (`sync_fts.py`, `remove_xml_records.py`).
-  4. **Diagnostic Tools:** Performance benchmarking, evaluation of AI-generated summaries, pipeline failure reporting, text extraction failure scanning, and file inspection (`perf_test_llms.py`, `evaluate_summaries.py`, `report_failures.py`, `scan_text_failures.py`, `inspect_file.py`).
+  1. **Deduplication:** A standalone `Duplicate Remover` to clean the filesystem before or after ingestion.
+  1. **Index Management:** Tools for manually syncing the FTS5 index and purging noise records (e.g., XML) (`sync_fts.py`, `remove_xml_records.py`).
+  1. **Diagnostic Tools:** Evaluation of AI-generated summaries, pipeline failure reporting, text extraction failure scanning, and file inspection (`evaluate_summaries.py`, `report_failures.py`, `scan_text_failures.py`, `inspect_file.py`).

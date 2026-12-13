@@ -52,21 +52,7 @@ python -m src.scripts.sync_fts
 
 ---
 
-### 4. Performance Benchmarking (`perf_test_llms.py`)
-Test the inference speed and memory consumption of configured LLM providers (`mlx`, `llama_cpp`, `gemini`) on your local hardware.
-
-**Examples:**
-```bash
-# Benchmark the default provider
-python -m src.scripts.perf_test_llms
-
-# Benchmark a specific model path
-python -m src.scripts.perf_test_llms --model-path "mlx-community/Meta-Llama-3.1-8B-Instruct-4bit"
-```
-
----
-
-### 5. Summary Evaluation (`evaluate_summaries.py`)
+### 4. Summary Evaluation (`evaluate_summaries.py`)
 Uses an LLM-as-a-judge to evaluate the accuracy, coverage, and hallucination rate of generated document summaries by comparing them against the original extracted text.
 
 **Examples:**
@@ -80,7 +66,7 @@ python -m src.scripts.evaluate_summaries --samples 5 --output eval_results.json
 
 ---
 
-### 6. Inspect File (`inspect_file.py`)
+### 5. Inspect File (`inspect_file.py`)
 Retrieves and displays all database metadata and analysis results for a specific file in a formatted Rich terminal layout. You can optionally use the `--yaml` flag to output the full record as YAML, including document metadata and analysis results. If using iTerm2, it will also display a visual preview of the image or a video thumbnail.
 
 **Example:**
@@ -90,7 +76,7 @@ python -m src.scripts.inspect_file "/path/to/your/document.pdf"
 
 ---
 
-### 7. Remove XML Records (`remove_xml_records.py`)
+### 6. Remove XML Records (`remove_xml_records.py`)
 Finds and removes XML-related documents that match `.xml` file paths or XML/XHTML MIME types such as `text/xml`, `application/xml`, and `application/xhtml+xml`, along with their associated analysis tasks from the database. It also removes the corresponding Full-Text Search (FTS) records. This is useful for purging noise files that were ingested prior to being added to the ignore list.
 
 **Example:**
@@ -100,7 +86,7 @@ python -m src.scripts.remove_xml_records
 
 ---
 
-### 8. Report Failures (`report_failures.py`)
+### 7. Report Failures (`report_failures.py`)
 Generate a report of pipeline failures from the database, utilizing a refactored
 architecture that separates database fetching logic from presentation logic.
 
@@ -121,7 +107,7 @@ python -m src.scripts.report_failures --ext .pdf
 
 ---
 
-### 9. Scan Text Extraction Failures (`scan_text_failures.py`)
+### 8. Scan Text Extraction Failures (`scan_text_failures.py`)
 Scan a directory to identify files that fail text extraction, allowing you to test out the extraction logic locally on specific directories without running the full ingest pipeline.
 
 **Examples:**
@@ -135,7 +121,7 @@ python -m src.scripts.scan_text_failures "/path/to/directory" --limit 10
 
 ---
 
-### 10. Duplicate Remover (`delete_duplicates.py`)
+### 9. Duplicate Remover (`delete_duplicates.py`)
 Finds and deletes duplicate files based on SHA-256 hashes. In case of duplicates, it automatically preserves the version with the shortest file path (fewer characters) and deletes the rest.
 
 **Examples:**
@@ -157,7 +143,7 @@ The script prompts for confirmation before performing real deletions (unless `--
 
 ---
 
-### 11. Task Invalidation (`invalidate_failed_tasks.py`)
+### 10. Task Invalidation (`invalidate_failed_tasks.py`)
 Finds tasks in the database matching your filters and resets them to `PENDING`, along with
 their parent documents, so they are re-scanned by the pipeline. Supports dry-runs and filters
 by task name, error message sub-string, MIME type sub-string, and task status.
