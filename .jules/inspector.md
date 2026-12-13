@@ -30,3 +30,13 @@ skipping, `--limit`, success/failure counting by MIME type and the all-success m
 Pattern: mock.patch.object on the imported module for `TextExtractorPlugin` (fake class with
 scripted async analyze) and `detect_file_type`; the script builds its own rich Console, so
 assertions use pytest's capsys on plain stdout text. Remaining untested scripts: perf_test_llms.py.
+
+## 2026-12-12 - text_utils edge cases covered
+**Learning:** `src/core/text_utils.py` email-parser aggregation branch and the
+last-resort truncation heuristics in `repair_and_load_json` were untested; added
+tests/test_text_utils_edges.py (8 tests). Note: the heuristic branch only fires when
+`json_repair.repair_json` *returns* unparseable output — if it raises, the exception
+propagates out of `repair_and_load_json` (the try only wraps `json.loads`). To force
+the heuristic path in tests, monkeypatch `json_repair.repair_json` to return "" (it is
+imported inside the function, so patching the module attribute works). Also: passing a
+non-list `emails` value crashes with AttributeError in get_all_extracted_text.
