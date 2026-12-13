@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 import email
 import email.policy
 import logging
@@ -39,10 +40,12 @@ class EmailParserPlugin(AnalyzerBase):
         logger.info(f"Parsing email file {file_path}")
 
         try:
+            # Offload blocking file I/O and parsing (incl. attachment decoding)
+            # to a worker thread so the event loop stays free for other tasks.
             if self._is_mbox(file_path, mime_type):
-                emails = self._parse_mbox(file_path)
+                emails = await asyncio.to_thread(self._parse_mbox, file_path)
             else:
-                emails = [self._parse_eml(file_path)]
+                emails = [await asyncio.to_thread(self._parse_eml, file_path)]
 
             return {
                 "emails": emails,
