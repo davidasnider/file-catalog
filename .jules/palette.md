@@ -89,3 +89,10 @@ as the remaining B-6 candidates. delete_duplicates.py is now done (epilog with -
 and --yes examples, using RawDescriptionHelpFormatter).
 **Action:** Remaining B-6 candidate: inspect_file.py (no epilog yet). Also still open:
 audit remaining directory-taking scripts for the console.print + return exit-0 pattern.
+
+## 2026-12-14 - Added example epilog to inspect_file.py --help
+**Learning:** The last remaining B-6 candidate (inspect_file.py epilog) is now done.
+**Action:** All known B-6 candidates are complete. Next runs should audit the remaining
+directory-taking scripts (extract_and_cleanup_mbox.py, extract_and_cleanup_archives.py)
+for the console.print + return exit-0 pattern, or look at Streamlit checklist items not
+yet covered (raw value formatting, destructive-button confirmations).

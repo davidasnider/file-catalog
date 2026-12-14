@@ -638,7 +638,14 @@ async def get_file_info(path: str) -> Optional[Dict[str, Any]]:
 
 async def main():
     parser = argparse.ArgumentParser(
-        description="Inspect all recorded metadata and analysis for a specific file or filename."
+        description="Inspect all recorded metadata and analysis for a specific file or filename.",
+        epilog=(
+            "Examples:\n"
+            '  python -m src.scripts.inspect_file "/path/to/document.pdf"\n'
+            "  python -m src.scripts.inspect_file report.pdf --yaml\n"
+            "  python -m src.scripts.inspect_file photo.jpg --no-image\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "path", type=str, help="Path or filename of the file to inspect."
