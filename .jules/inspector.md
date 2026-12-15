@@ -40,3 +40,11 @@ propagates out of `repair_and_load_json` (the try only wraps `json.loads`). To f
 the heuristic path in tests, monkeypatch `json_repair.repair_json` to return "" (it is
 imported inside the function, so patching the module attribute works). Also: passing a
 non-list `emails` value crashes with AttributeError in get_all_extracted_text.
+
+## 2026-12-15 - remove_xml_records.py now covered
+**Learning:** `src/scripts/remove_xml_records.py` had zero tests; added
+tests/test_remove_xml_records.py (4 tests) covering extension match (case-insensitive),
+MIME-type-only match, the empty-result no-op path, and multi-batch deletion (>500 docs).
+Pattern: mock.patch.object on the imported module for `init_db` (async no-op) and
+`async_session_maker`; create the `document_fts` FTS5 virtual table manually via raw SQL
+(it is not part of SQLModel.metadata, same as tests/test_fts.py's fts_setup fixture).
