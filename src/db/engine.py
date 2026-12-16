@@ -33,10 +33,10 @@ async_session_maker = sessionmaker(engine, class_=AsyncSession, expire_on_commit
 
 
 async def init_db():
+    """Initialize the database schema."""
     from sqlalchemy import text
     from sqlalchemy.exc import OperationalError
 
-    """Initialize the database schema."""
     logger.info("Initializing database...")
     async with engine.begin() as conn:
         try:

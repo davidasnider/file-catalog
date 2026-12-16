@@ -20,3 +20,12 @@ that does not exist (argparse only has `--dir`); models come from config (LLM_PR
 LLM_MODEL_PATH). When auditing script docs, diff each README example's flags against the
 argparse add_argument list — this repo has had stale-flag bugs before. All other script
 flags verified accurate against argparse in this run.
+
+## 2026-12-16 - Dead docstring in src/db/engine.py init_db
+**Learning:** `init_db()` had its "Initialize the database schema." docstring placed after
+the local imports, making it a dead string expression (ast.get_docstring returned None).
+Fixed by moving it to the first line of the body. To find more candidates, run an AST scan
+for public functions where `ast.get_docstring` is None — several remain (e.g.,
+`src/llm/*/get_provider`, `src/scanner.py:setup_logging`). Also verified this run: all
+README config defaults match src/core/config.py, and every flag in src/scripts/README.md
+matches the scripts' argparse definitions.
