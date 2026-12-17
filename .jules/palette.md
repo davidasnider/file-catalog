@@ -96,3 +96,13 @@ audit remaining directory-taking scripts for the console.print + return exit-0 p
 directory-taking scripts (extract_and_cleanup_mbox.py, extract_and_cleanup_archives.py)
 for the console.print + return exit-0 pattern, or look at Streamlit checklist items not
 yet covered (raw value formatting, destructive-button confirmations).
+
+## 2026-12-17 - Exit non-zero for bad directories in extract scripts
+**Learning:** The 2026-12-14 journal item (audit extract_and_cleanup_mbox.py and
+extract_and_cleanup_archives.py for the exit-0 pattern) is now done: both scripts'
+`main()` gained a `parser.error(...)` guard right after `parse_args()`, matching
+scan_text_failures.py and delete_duplicates.py (stderr, exit 2). The guard runs before
+the "Are you sure?" confirmation prompt, so a typo'd path fails fast.
+**Action:** Remaining directory-taking scripts still to audit for the same pattern:
+remove_xml_records.py, invalidate_failed_tasks.py, evaluate_summaries.py (if they take a
+directory). Otherwise the CLI exit-code/stderr work looks complete.
