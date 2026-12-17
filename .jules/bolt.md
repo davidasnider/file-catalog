@@ -114,3 +114,15 @@ document_id; per-document task order is unchanged (rowid order preserved).
 filter is selected) — still low value; skip unless something bigger appears. scanner.py,
 task_engine.py, fts.py and app.py detail/list views are all well optimized; don't re-audit
 them from scratch.
+
+## 2026-12-16 - mbox thread builder parsed headers twice per message
+**Learning:** `_build_threads` in `src/scripts/extract_and_cleanup_mbox.py` ran
+`_get_message_id` and `_get_references` (header lookups + regex findall) once in
+its phase-1 loop and again in its phase-2 loop for the same messages. Now parsed
+once into a `parsed_headers` list reused by both phases. Other scripts audited
+this run (delete_duplicates, report_failures, scanner get_stats/main loop) were
+already efficient; deep_summarizer's sequential Map-phase LLM calls look parallelizable
+but are deliberately serialized for local single-model providers — do not gather them.
+**Action:** Don't re-audit delete_duplicates.py or report_failures.py; check the mbox
+script's remaining per-message helpers (`_extract_date_prefix`/`_extract_addr_local`)
+only if a real bottleneck appears.

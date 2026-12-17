@@ -224,10 +224,12 @@ def _build_threads(
             compress = next_id
         return current
 
-    for msg in messages:
-        mid = _get_message_id(msg)
-        refs = _get_references(msg)
+    # Parse threading headers once per message; both phases reuse these values.
+    parsed_headers = [
+        (msg, _get_message_id(msg), _get_references(msg)) for msg in messages
+    ]
 
+    for msg, mid, refs in parsed_headers:
         if mid and mid not in id_to_thread:
             id_to_thread[mid] = mid
 
@@ -250,10 +252,7 @@ def _build_threads(
     subject_groups: Dict[str, List[email.message.Message]] = defaultdict(list)
     standalone = []
 
-    for msg in messages:
-        mid = _get_message_id(msg)
-        refs = _get_references(msg)
-
+    for msg, mid, refs in parsed_headers:
         if mid and mid in id_to_thread:
             root = find_root(mid)
             thread_groups[root].append(msg)
