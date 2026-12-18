@@ -1,7 +1,6 @@
 import json
 import logging
 import asyncio
-import os
 from typing import Dict, Any, Optional
 from rich.console import Console
 from rich.markup import escape
@@ -325,35 +324,3 @@ Return JSON:
 
         # Default pass if unknown scores
         return True
-
-    def _record_correction(
-        self,
-        task_name: str,
-        doc_path: str,
-        result: Any,
-        eval_data: Any,
-        improved_prompt: str,
-    ):
-        from datetime import datetime, timezone
-
-        record = {
-            "task_name": task_name,
-            "document_path": doc_path,
-            "original_result": result,
-            "judge_evaluation": eval_data,
-            "improved_prompt": improved_prompt,
-            "timestamp": datetime.now(timezone.utc).isoformat(),
-        }
-
-        try:
-            data = []
-            if os.path.exists(self.corrections_path):
-                with open(self.corrections_path, "r") as f:
-                    data = json.load(f)
-
-            data.append(record)
-
-            with open(self.corrections_path, "w") as f:
-                json.dump(data, f, indent=2)
-        except Exception as e:
-            logger.error(f"Failed to record correction: {e}")
