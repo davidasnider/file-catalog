@@ -48,3 +48,16 @@ MIME-type-only match, the empty-result no-op path, and multi-batch deletion (>50
 Pattern: mock.patch.object on the imported module for `init_db` (async no-op) and
 `async_session_maker`; create the `document_fts` FTS5 virtual table manually via raw SQL
 (it is not part of SQLModel.metadata, same as tests/test_fts.py's fts_setup fixture).
+
+## 2026-12-18 - video_analyzer.py now covered
+**Learning:** `src/plugins/video_analyzer.py` had zero tests; added
+tests/test_video_analyzer.py (8 tests) covering should_run gating, no-video-stream
+and unknown-duration branches of extract_keyframes (fake PyAV container + patched
+`av.open`, real tiny PIL image so JPEG save works; PyAV 19 is installed), the
+vision-LLM load failure, no-keyframes skip result, single-frame (non-OpenAI) flow
+and the all-segments-fail wrapped exception. Pattern: patch
+`src.plugins.video_analyzer.get_llm_provider`; note the "Failed to load vision LLM"
+raise happens BEFORE the try/except, so its message is not wrapped in "Video analysis
+failed". Still untested: the OpenAI multi-image map-reduce synthesis flow (isinstance
+check against OpenAIProvider makes it awkward to fake) and the transcript-trimming
+branch.
