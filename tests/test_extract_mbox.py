@@ -1,5 +1,7 @@
 import mailbox
 
+import pytest
+
 
 from src.scripts.extract_and_cleanup_mbox import (
     _normalize_subject,
@@ -388,6 +390,19 @@ def test_main_with_yes(tmp_path, mocker):
     # Extracted directory should exist
     extracted = tmp_path / "test_extracted"
     assert extracted.exists()
+
+
+def test_main_invalid_directory_exits_2(tmp_path, mocker, capsys):
+    from src.scripts.extract_and_cleanup_mbox import main
+
+    mocker.patch("sys.argv", ["extract_and_cleanup_mbox.py", str(tmp_path / "nope")])
+    mocker.patch("builtins.input", side_effect=AssertionError("input() was called!"))
+
+    with pytest.raises(SystemExit) as exc:
+        main()
+
+    assert exc.value.code == 2
+    assert "is not a valid directory" in capsys.readouterr().err
 
 
 def test_main_no_yes_cancel(tmp_path, mocker):

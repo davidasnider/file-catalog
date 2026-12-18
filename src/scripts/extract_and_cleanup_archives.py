@@ -234,6 +234,9 @@ def main():
 
     args = parser.parse_args()
 
+    if not Path(args.directory).is_dir():
+        parser.error(f"'{args.directory}' is not a valid directory.")
+
     if args.dry_run:
         logger.info("--- DRY RUN MODE ---")
         process_directory(args.directory, args.recursive, dry_run=True, keep=args.keep)
