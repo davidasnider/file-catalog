@@ -18,10 +18,47 @@ async def test_text_extractor_plain_text(tmp_path):
 
 
 @pytest.mark.asyncio
-async def test_text_extractor_unsupported():
-    plugin = TextExtractorPlugin()
+@pytest.mark.parametrize(
+    "name, mime_type, content",
+    [
+        ("program.exe", "application/octet-stream", b"MZ\0\1"),
+        ("frame.html", "text/html", b"<script>show_ad()</script>"),
+        ("damaged.zip", "application/zip", b"PK\3\4 cut off"),
+        ("empty.doc", "application/msword", b""),
+    ],
+)
+async def test_nothing_to_read_is_a_success(tmp_path, name, mime_type, content):
+    test_file = tmp_path / name
+    test_file.write_bytes(content)
+
+    result = await TextExtractorPlugin().analyze(str(test_file), mime_type, {})
+
+    assert result == {"text": "", "extracted": False, "source": TEXT_EXTRACTOR_NAME}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "name, mime_type, content",
+    [
+        ("notes.one", "application/onenote", b"\xe4\x52\x5c\x7b"),
+        ("Return.TAX2011", "application/octet-stream", b"\0\1\2"),
+        ("letter.asc", "application/pgp", b"-----BEGIN PGP MESSAGE-----"),
+    ],
+)
+async def test_unread_document_is_a_failure(tmp_path, name, mime_type, content):
+    test_file = tmp_path / name
+    test_file.write_bytes(content)
+
     with pytest.raises(ValueError, match="No text extracted"):
-        await plugin.analyze("/fake/path.exe", "application/octet-stream", {})
+        await TextExtractorPlugin().analyze(str(test_file), mime_type, {})
+
+
+@pytest.mark.asyncio
+async def test_missing_file_is_a_failure(tmp_path):
+    with pytest.raises(FileNotFoundError):
+        await TextExtractorPlugin().analyze(
+            str(tmp_path / "gone.exe"), "application/octet-stream", {}
+        )
 
 
 @pytest.mark.asyncio

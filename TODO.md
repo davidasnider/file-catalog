@@ -41,6 +41,8 @@
 - [x] **P6 — Add OLE container extraction (~250 files)** — Use `olefile` to identify and extract text streams from `application/x-ole-storage` containers.
 - [x] **Add `.xlsx` text extraction (~120 files)** — Read the cell values of every sheet with `openpyxl`.
 - [x] **Add more plain text types (~86 files)** — Read `.url`, `.ics`, `.vcf` and `.nfo` files, `.txt` files detected as another type, and `.xls` files that hold plain text.
+- [x] **Finish files with nothing to read (~3,000 files)** — Save empty text as a success, and fail only documents that
+  couldn't be read.
 
 ## Dashboard & UI Improvements
 - [x] Add a document detail view with a file preview pane (PDF viewer, image viewer, text viewer) integrated into the Streamlit dashboard.

@@ -93,12 +93,11 @@ async def test_plain_dbase_table_is_read_by_row(tmp_path):
 @pytest.mark.parametrize(
     "name", ["ftswordtable.dbf", "asset.dbf", "asset.fpt", "a.aco"]
 )
-async def test_other_files_still_fail(tmp_path, name):
+async def test_other_files_have_nothing_to_read(tmp_path, name):
     # The asset table lacks the column that every ACDSee table has.
     path = tmp_path / name
     write_table(path, [("NAME", "C", 20)], [(b"word",)])
-    with pytest.raises(ValueError, match="No text extracted"):
-        await extract(path, "application/x-adobe-aco")
+    assert await extract(path, "application/x-adobe-aco") == ""
 
 
 def test_long_text_is_cut_with_a_notice(catalog, monkeypatch):

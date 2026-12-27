@@ -86,14 +86,28 @@ async def test_reads_format(tmp_path, name, data, expected):
     [
         ("a.bak", b"Some other backup"),
         ("a.tmp", b""),
-        ("a.itl", b"hdfm"),
-        ("a.itl", itunes_library()[:90]),
         ("a.toc", b"1\0 not a Eudora index"),
         ("a.002", b"MDMP" + bytes(318)),
+    ],
+)
+async def test_other_content_has_nothing_to_read(tmp_path, name, data):
+    path = tmp_path / name
+    path.write_bytes(data)
+    result = await TextExtractorPlugin().analyze(
+        str(path), "application/octet-stream", {}
+    )
+    assert result["text"] == ""
+
+
+@pytest.mark.parametrize(
+    ("name", "data"),
+    [
+        ("a.itl", b"hdfm"),
+        ("a.itl", itunes_library()[:90]),
         ("a.amc", eudora_index()),
     ],
 )
-async def test_other_content_still_fails(tmp_path, name, data):
+async def test_damaged_file_still_fails(tmp_path, name, data):
     path = tmp_path / name
     path.write_bytes(data)
     with pytest.raises(ValueError, match="No text extracted"):
