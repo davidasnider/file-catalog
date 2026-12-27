@@ -32,6 +32,7 @@ from src.core.office_text import (
     read_docx,
     read_xlsx,
 )
+from src.core.unread_text import find_unread_reason
 from src.llm.factory import get_document_provider
 
 logger = logging.getLogger(__name__)
@@ -425,8 +426,7 @@ class TextExtractorPlugin(AnalyzerBase):
             elif file_path.lower().endswith(LEGACY_EXTENSIONS):
                 extracted_text = await asyncio.to_thread(read_legacy_file, file_path)
             else:
-                # We log the unsupported type. The extraction will be empty,
-                # causing the ValueError below to mark the task as FAILED.
+                # The check below decides whether this is a failure.
                 logger.debug(
                     f"Skipping text extraction for unsupported mime type: {mime_type}"
                 )
@@ -434,15 +434,15 @@ class TextExtractorPlugin(AnalyzerBase):
             extracted_content = extracted_text.strip()
             is_extracted = bool(extracted_content)
 
-            if not is_extracted:
-                if mime_type in SUPPORTED_IMAGE_TYPES:
-                    logger.info(
-                        f"No text extracted from image {file_path}, but skipping ValueError to prevent retries."
-                    )
-                else:
+            if not is_extracted and mime_type not in SUPPORTED_IMAGE_TYPES:
+                unread = await asyncio.to_thread(
+                    find_unread_reason, file_path, mime_type
+                )
+                if unread:
                     raise ValueError(
-                        f"No text extracted (MIME: {mime_type or 'unknown'})"
+                        f"No text extracted (MIME: {mime_type or 'unknown'}): {unread}"
                     )
+                logger.info(f"Nothing to read in {file_path} ({mime_type})")
 
             return {
                 "text": extracted_content,

@@ -25,14 +25,15 @@ async def test_text_file_encodings(tmp_path, name, mime_type, data):
     assert result["text"] == '{"name": "Café"}'
 
 
-@pytest.mark.parametrize(
-    "name, mime_type", [("a.csv", "text/csv"), ("a.xls", "application/vnd.ms-excel")]
-)
-async def test_binary_file_with_a_text_extension_is_rejected(tmp_path, name, mime_type):
-    path = tmp_path / name
+async def test_binary_file_with_a_text_extension_is_not_read_as_text(tmp_path):
+    path = tmp_path / "a.csv"
     path.write_bytes(b"\x01\x00\x02")
+    result = await TextExtractorPlugin().analyze(str(path), "text/csv", {})
+    assert result["text"] == ""
+
+    path = path.rename(tmp_path / "a.xls")
     with pytest.raises(ValueError, match="No text extracted"):
-        await TextExtractorPlugin().analyze(str(path), mime_type, {})
+        await TextExtractorPlugin().analyze(str(path), "application/vnd.ms-excel", {})
 
 
 async def test_epub_chapters_are_read_in_order_without_encrypted_ones(tmp_path):
