@@ -1,0 +1,80 @@
+import itertools
+
+import pytest
+from PIL import Image
+
+from src.plugins import text_extractor
+from src.plugins.text_extractor import TextExtractorPlugin
+
+
+@pytest.fixture
+def scanned_pdf(tmp_path):
+    path = tmp_path / "scan.pdf"
+    page = Image.new("RGB", (200, 200), "white")
+    page.save(path, save_all=True, append_images=[page, page])
+    return str(path)
+
+
+async def test_scanned_pdf_uses_ocr_and_skips_a_failed_page(scanned_pdf, mocker):
+    mocker.patch(
+        "pytesseract.image_to_string",
+        side_effect=["Page one\n", RuntimeError("timeout"), "Page three"],
+    )
+    result = await TextExtractorPlugin().analyze(scanned_pdf, "application/pdf", {})
+    assert result["text"] == "Page one\n\nPage three"
+
+
+async def test_page_render_failure_skips_only_that_page(scanned_pdf, mocker):
+    """A damaged page that fails to render must not abort OCR for the whole PDF."""
+
+    def fake_to_image(self, **kwargs):
+        if self.page_number == 2:
+            raise ValueError("damaged page")
+        return mocker.MagicMock(original=Image.new("RGB", (10, 10)))
+
+    mocker.patch("pdfplumber.page.Page.to_image", fake_to_image)
+    mocker.patch(
+        "pytesseract.image_to_string",
+        side_effect=["Page one", "Page three"],
+    )
+    result = await TextExtractorPlugin().analyze(scanned_pdf, "application/pdf", {})
+    assert result["text"] == "Page one\n\nPage three"
+
+
+async def test_pdf_with_text_skips_ocr(scanned_pdf, mocker):
+    mocker.patch("pdfplumber.page.Page.extract_text", return_value="Real text")
+    ocr = mocker.patch("pytesseract.image_to_string")
+    result = await TextExtractorPlugin().analyze(scanned_pdf, "application/pdf", {})
+    assert result["text"].startswith("Real text")
+    ocr.assert_not_called()
+
+
+async def test_mixed_pdf_ocrs_only_pages_without_text(scanned_pdf, mocker):
+    """A typed cover page must not suppress OCR on the scanned pages after it."""
+    mocker.patch(
+        "pdfplumber.page.Page.extract_text",
+        side_effect=["Typed cover page", None, None],
+    )
+    ocr = mocker.patch(
+        "pytesseract.image_to_string",
+        side_effect=["Scanned page two", "Scanned page three"],
+    )
+    result = await TextExtractorPlugin().analyze(scanned_pdf, "application/pdf", {})
+    assert (
+        result["text"] == "Typed cover page\n\nScanned page two\n\nScanned page three"
+    )
+    assert ocr.call_count == 2
+
+
+async def test_ocr_total_budget_stops_ocr_on_long_scans(scanned_pdf, mocker):
+    """OCR must stop once the total time budget is exhausted."""
+    fake_time = mocker.patch.object(text_extractor, "time")
+    # Advance the clock by half the budget on every check: the first page is
+    # OCR'd, later pages fall outside the deadline.
+    fake_time.monotonic.side_effect = itertools.count(
+        0, step=text_extractor._OCR_TOTAL_BUDGET_SECONDS // 2
+    )
+    ocr = mocker.patch("pytesseract.image_to_string", side_effect=["Page one"])
+    result = await TextExtractorPlugin().analyze(scanned_pdf, "application/pdf", {})
+    assert result["text"] == "Page one"
+    assert ocr.call_count == 1

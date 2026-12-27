@@ -1,0 +1,52 @@
+# Look and server settings for the dashboard (app.py).
+
+[server]
+# Streamlit unloads every watched module when a source file changes, then imports it
+# again. SQLModel keeps its table definitions between imports, so reloading src/db crashes
+# the app with "Table 'document' is already defined". Reloading any part of src also
+# reloads src/db, so the whole folder is unwatched: restart the dashboard after you change
+# it. Edits to app.py and app_pages/ still show up on the next rerun.
+folderWatchBlacklist = ["**/src"]
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+# The built-in fonts are served by Streamlit itself. Don't use font URLs here: the app
+# must work without internet access.
+font = "sans-serif"
+codeFont = "monospace"
+baseFontSize = 15
+baseRadius = "8px"
+headingFontSizes = ["28px", "22px", "18px", "16px", "15px", "14px"]
+headingFontWeights = [650, 650, 600, 600, 600, 600]
+metricValueFontSize = "1.75rem"
+linkUnderline = false
+paddingTop = "1rem"
+paddingBottom = "2rem"
+
+[theme.light]
+primaryColor = "#0F766E"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F3F5F5"
+textColor = "#1B2424"
+linkColor = "#0F766E"
+borderColor = "#D8DEDE"
+codeBackgroundColor = "#F3F5F5"
+codeTextColor = "#334141"
+dataframeBorderColor = "#E4E9E9"
+dataframeHeaderBackgroundColor = "#F3F5F5"
+chartCategoricalColors = ["#0F766E", "#B45309", "#6D5BD0", "#BE3455", "#2F6FB5", "#6B7280"]
+
+[theme.dark]
+primaryColor = "#17968A"
+backgroundColor = "#141818"
+secondaryBackgroundColor = "#1F2525"
+textColor = "#E8EDED"
+linkColor = "#5CC8BC"
+borderColor = "#354040"
+codeBackgroundColor = "#1F2525"
+codeTextColor = "#C6D2D2"
+dataframeBorderColor = "#2B3434"
+dataframeHeaderBackgroundColor = "#1F2525"
+chartCategoricalColors = ["#3FB5A8", "#E0A458", "#A99BF0", "#EE7F98", "#74A9E0", "#9CA3AF"]

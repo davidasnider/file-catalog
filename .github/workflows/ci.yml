@@ -1,0 +1,210 @@
+name: CI
+
+# Pull requests run everything. `main` gets the full run once a day, plus a small smoke check on push.
+# To go back to full runs on push and stop the daily one, set the repository variable CI_FULL_ON_PUSH to true.
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [ "main" ]
+  schedule:
+    - cron: "17 10 * * *"
+  workflow_dispatch:
+
+# A new push to a pull request cancels its older run. Every other run gets its own group, so it always finishes.
+# To let older runs finish too, set the repository variable CI_KEEP_OUTDATED_RUNS to true.
+concurrency:
+  group: >-
+    ci-${{ github.event_name == 'pull_request' && vars.CI_KEEP_OUTDATED_RUNS != 'true'
+    && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  smoke:
+    if: github.event_name == 'push' && vars.CI_FULL_ON_PUSH != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version-file: ".python-version"
+
+    # The hooks bring their own environments, so the project's dependencies aren't needed.
+    - name: Run pre-commit
+      uses: pre-commit/action@v3.0.1
+      with:
+        extra_args: --all-files
+
+  pre-commit:
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && vars.CI_FULL_ON_PUSH == 'true') ||
+      (github.event_name == 'schedule' && vars.CI_FULL_ON_PUSH != 'true')
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: false  # Restoring the 3 GB cache took longer than a fresh install.
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version-file: ".python-version"
+
+    - name: Install dependencies
+      run: uv sync --all-extras --dev
+
+    - name: Run pre-commit
+      uses: pre-commit/action@v3.0.1
+      with:
+        extra_args: --all-files
+
+  test:
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && vars.CI_FULL_ON_PUSH == 'true') ||
+      (github.event_name == 'schedule' && vars.CI_FULL_ON_PUSH != 'true')
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Install system dependencies
+      run: sudo apt-get update && sudo apt-get install -y antiword
+
+    - name: Install uv
+      uses: astral-sh/setup-uv@v7
+      with:
+        enable-cache: false  # Restoring the 3 GB cache took longer than a fresh install.
+
+    - name: Set up Python
+      uses: actions/setup-python@v7
+      with:
+        python-version-file: ".python-version"
+
+    - name: Install dependencies
+      run: uv sync --all-extras --dev
+
+    - name: Run tests
+      run: uv run pytest
+
+  # Flags a pull request that adds a lot of test code. A commit message line "Test-Growth-Reason: <why>" allows it.
+  # To turn this off, set the repository variable CI_SKIP_TEST_GROWTH to true.
+  test-growth:
+    if: github.event_name == 'pull_request' && vars.CI_SKIP_TEST_GROWTH != 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+    - uses: actions/checkout@v7
+      with:
+        fetch-depth: 0
+
+    - name: Check test growth
+      env:
+        LIMIT: 150
+      run: |
+        # HEAD is the pull request merged into its base: HEAD^1 is the base, HEAD^2 is the branch.
+        changes=$(git diff --numstat HEAD^1 HEAD -- 'tests/*.py')
+        read -r added removed < <(awk '{a += $1; r += $2} END {print a + 0, r + 0}' <<< "$changes")
+        net=$((added - removed))
+        reason=$(git log --format=%B HEAD^1..HEAD^2 | sed -n 's/^Test-Growth-Reason:[[:space:]]*\([^[:space:]].*\)/\1/p')
+
+        {
+          echo "Test lines: $added added, $removed removed, $net net (limit $LIMIT)"
+          if [[ -n "$changes" ]]; then
+            printf '\nAdded, removed, file:\n```\n%s\n```\n' "$changes"
+          fi
+          if [[ -n "$reason" ]]; then
+            printf '\nReason given:\n```\n%s\n```\n' "$reason"
+          fi
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+
+        if ((net > LIMIT)) && [[ -z "$reason" ]]; then
+          echo "::error::This pull request adds $net net test lines (limit $LIMIT). Remove tests that repeat" \
+            "existing coverage. If the rest are needed, add a commit message line 'Test-Growth-Reason: <why>'." \
+            "Don't delete useful tests to get under the limit."
+          exit 1
+        fi
+
+  # Alerts appear on the pull request or in the Security tab. This job fails only if the scan itself breaks.
+  codeql:
+    if: >-
+      github.event_name == 'pull_request' ||
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && vars.CI_FULL_ON_PUSH == 'true') ||
+      (github.event_name == 'schedule' && vars.CI_FULL_ON_PUSH != 'true')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+    - uses: actions/checkout@v7
+
+    - name: Initialize CodeQL
+      uses: github/codeql-action/init@v4
+      with:
+        languages: python, actions
+
+    - name: Analyze
+      uses: github/codeql-action/analyze@v4
+
+  # Keeps one open issue while the full run on main is failing.
+  report:
+    needs: [pre-commit, test, codeql]
+    if: >-
+      always() &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+       (github.event_name == 'schedule' && vars.CI_FULL_ON_PUSH != 'true'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    steps:
+    - name: Open, update or close the failure issue
+      env:
+        GH_TOKEN: ${{ github.token }}
+        GH_REPO: ${{ github.repository }}
+        OWNER: ${{ github.repository_owner }}
+        PRE_COMMIT: ${{ needs.pre-commit.result }}
+        TESTS: ${{ needs.test.result }}
+        CODEQL: ${{ needs.codeql.result }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      run: |
+        title="Full CI run is failing on main"
+        details="Commit: $GITHUB_SHA
+        pre-commit: $PRE_COMMIT
+        test: $TESTS
+        codeql: $CODEQL
+        Run: $RUN_URL"
+        echo "$details" >> "$GITHUB_STEP_SUMMARY"
+
+        issue=$(TITLE="$title" gh issue list --state open --limit 200 --json number,title,author \
+          --jq '[.[] | select(.title == env.TITLE and .author.is_bot)][0].number // empty')
+
+        if [[ "$PRE_COMMIT" == "success" && "$TESTS" == "success" && "$CODEQL" == "success" ]]; then
+          # Only a pass on the newest commit clears the issue, so re-running an old green run can't.
+          head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+          if [[ -n "$issue" && "$head" == "$GITHUB_SHA" ]]; then
+            gh issue close "$issue" --comment "Passing again. $details"
+          fi
+        elif [[ -n "$issue" ]]; then
+          gh issue comment "$issue" --body "Still failing. $details"
+        else
+          gh issue create --title "$title" --body "$details" --assignee "$OWNER"
+        fi
