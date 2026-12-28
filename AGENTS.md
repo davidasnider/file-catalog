@@ -145,6 +145,8 @@ python -m src.scripts.scan_text_failures "/path/to/directory"
 - **Testing Global State**: When writing tests that modify global state, use `monkeypatch.setattr` or `unittest.mock.patch` to safely isolate state changes instead of simple `try...finally` blocks.
 - **Simulating Missing Dependencies**: When writing tests that simulate `ImportError` (or `ModuleNotFoundError`) for missing dependencies, use `patch.dict('sys.modules', {'module_name': None})` to safely mock the missing module.
 - **Image Analysis Separation**: The application separates image analysis concerns between plugins: `TextExtractorPlugin` uses local OCR strictly for text extraction, while `VisionAnalyzerPlugin` runs unconditionally on all images to generate multimodal visual descriptions. Text extractors should not fall back to Vision LLMs.
+- **Process Names**: The scanner, idle review and dashboard name themselves with `setproctitle`, such as
+  `file-catalog scan`. Search for that name with `pgrep -f`, because `ps` no longer shows the command line.
 - **Opening Images**: Open pictures for OCR and vision with `load_image` in `src/core/image_file.py`. When Pillow can't
   read a file, it draws SVGs with `resvg-py`, decodes PSD, PICT and damaged JPEG files with PyAV, and falls back to the
   preview inside a Canon CRW or damaged JPEG. A type that libmagic gets wrong belongs in `_WRONG_TYPES` in

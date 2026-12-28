@@ -1,6 +1,9 @@
 """Entry point of the dashboard. Run it with `streamlit run app.py`."""
 
 import streamlit as st
+from setproctitle import setproctitle
+
+setproctitle("file-catalog dashboard")
 
 page = st.navigation(
     [
