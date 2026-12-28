@@ -521,6 +521,8 @@ def _format_scores(raw: Optional[str]) -> str:
         data = json.loads(raw)
     except (TypeError, ValueError):
         return raw
+    if not isinstance(data, dict):
+        return raw
     parts = []
     for side in ("current", "proposed"):
         metrics = data.get(side)

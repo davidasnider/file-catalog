@@ -284,3 +284,15 @@ async def test_llm_errors_fail_the_task(name, monkeypatch):
         monkeypatch.setattr(f"src.plugins.{module}.get_llm_provider", lambda **k: llm)
     with pytest.raises(RuntimeError):
         await idle_review.PLUGINS[name]().analyze("/doc", "text/plain", {})
+
+
+def test_format_scores_reads_both_sides_and_falls_back():
+    scores = {"current": {"accuracy": 2}, "proposed": {"coverage": 3, "clarity": 5}}
+    assert idle_review._format_scores(json.dumps(scores)) == (
+        "current: accuracy 2; proposed: coverage 3, clarity 5"
+    )
+    assert idle_review._format_scores(None) == "-"
+    # Non-object JSON and broken text fall back to the raw value.
+    assert idle_review._format_scores("[1, 2]") == "[1, 2]"
+    assert idle_review._format_scores("null") == "null"
+    assert idle_review._format_scores("not json") == "not json"
