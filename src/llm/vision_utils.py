@@ -6,6 +6,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+# Qwen's image processor refuses a picture whose long side is over 200 times its short side.
+MAX_ASPECT_RATIO = 100
+
 
 def resize_image_for_vision(
     image: "Image.Image", max_pixels: int, context_msg: str = "vision processing"
@@ -26,3 +29,11 @@ def resize_image_for_vision(
             f"(Max allowed: {max_pixels} pixels)"
         )
     return image
+
+
+def widen_thin_image(image: "Image.Image") -> "Image.Image":
+    """Stretch the short side of a line or spacer picture, so the model accepts it."""
+    shortest = -(-max(image.size) // MAX_ASPECT_RATIO)
+    if min(image.size) >= shortest:
+        return image
+    return image.resize((max(image.width, shortest), max(image.height, shortest)))

@@ -172,8 +172,10 @@ class OpenAIProvider(LLMProvider):
     ) -> str:
         """Run multimodal (vision) analysis asynchronously."""
         import asyncio
-        from PIL import Image
         import io
+
+        from src.core.image_file import load_image
+        from src.llm.vision_utils import resize_image_for_vision, widen_thin_image
 
         image_paths = [image_path] if isinstance(image_path, str) else image_path
 
@@ -186,26 +188,24 @@ class OpenAIProvider(LLMProvider):
                 mime_type = "image/jpeg"
 
             try:
-                with Image.open(path) as img:
-                    # Convert to RGB (standard for most VLMs)
-                    image = img.convert("RGB")
-                    from src.llm.vision_utils import resize_image_for_vision
+                # Convert to RGB (standard for most VLMs)
+                image = load_image(path).convert("RGB")
 
-                    # Prevent memory explosion and request payload limits
+                # Prevent memory explosion and request payload limits
+                image = resize_image_for_vision(
+                    image, config.vision_max_pixels, "OpenAI vision processing"
+                )
+                image = widen_thin_image(image)
 
-                    image = resize_image_for_vision(
-                        image, config.vision_max_pixels, "OpenAI vision processing"
-                    )
+                # Encode to base64 from the potentially resized image
+                buffer = io.BytesIO()
+                image.save(buffer, format="JPEG")
+                base64_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
 
-                    # Encode to base64 from the potentially resized image
-                    buffer = io.BytesIO()
-                    image.save(buffer, format="JPEG")
-                    base64_image = base64.b64encode(buffer.getvalue()).decode("utf-8")
-
-                    return {
-                        "type": "image_url",
-                        "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"},
-                    }
+                return {
+                    "type": "image_url",
+                    "image_url": {"url": f"data:image/jpeg;base64,{base64_image}"},
+                }
             except Exception as e:
                 logger.error(f"Failed to process image {path} in OpenAIProvider: {e}")
                 return None

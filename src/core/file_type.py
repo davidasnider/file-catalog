@@ -8,10 +8,17 @@ logger = logging.getLogger(__name__)
 
 # Types libmagic gets wrong for files with these extensions, and the right type.
 _WRONG_TYPES = {
+    (".blf", "image/x-tga"): "application/octet-stream",  # Windows registry log
+    (".dfm", "image/jxl"): "application/octet-stream",  # Delphi form
     (".fpt", "application/x-adobe-aco"): "application/x-fpt",
     (".fpt", "application/x-tex-tfm"): "application/x-fpt",
+    (".iwa", "image/x-atari-degas"): "application/octet-stream",  # iWork document part
     (".msg", "application/x-ole-storage"): "application/vnd.ms-outlook",
+    (".pe3", "image/x-ulead-imaginfo"): "application/octet-stream",  # Thumbnail index
+    (".pe3", "image/x-ulead-pe3"): "application/octet-stream",
+    (".png", "image/png"): "text/plain",  # Only if it holds text, see below
     (".pst", "application/vnd.ms-outlook"): "application/vnd.ms-outlook-pst",
+    (".regtrans-ms", "image/x-tga"): "application/octet-stream",  # Windows registry log
     (".txt", "application/vnd.hp-hpgl"): "text/plain",
     (".txt", "application/x-appleworks3"): "text/plain",
     (".txt", "application/x-bytecode.python"): "text/plain",
@@ -28,7 +35,7 @@ def correct_mime_type(file_path: str, mime_type: str) -> str:
         try:
             with open(file_path, "rb") as f:
                 if b"\0" in f.read(8192):
-                    return mime_type  # Binary data with a .txt extension
+                    return mime_type  # Binary data, not text
         except OSError:
             return mime_type
     return corrected or mime_type
@@ -80,7 +87,7 @@ def detect_file_type(file_path: str) -> str:
         if fallback_type:
             # If magic said plain text but we have a more specific extension, use the extension
             if mime_type == "text/plain":
-                return fallback_type
+                return correct_mime_type(file_path, fallback_type)
 
             if not mime_type or mime_type == "application/octet-stream":
                 return fallback_type

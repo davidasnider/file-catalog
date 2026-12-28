@@ -6,7 +6,6 @@ import time
 from typing import Dict, Any
 import pdfplumber
 import pytesseract
-from PIL import Image
 import xlrd
 from hachoir.parser import createParser
 from hachoir.metadata import extractMetadata
@@ -32,6 +31,7 @@ from src.core.office_text import (
     read_docx,
     read_xlsx,
 )
+from src.core.image_file import load_image
 from src.core.unread_text import find_unread_reason
 from src.llm.factory import get_document_provider
 
@@ -45,6 +45,7 @@ SUPPORTED_IMAGE_TYPES = {
     "image/gif",
     "image/webp",
     "image/vnd.adobe.photoshop",
+    "image/x-pict",
 }
 
 
@@ -163,8 +164,7 @@ class TextExtractorPlugin(AnalyzerBase):
                 try:
 
                     def _run_ocr():
-                        with Image.open(file_path) as img:
-                            return pytesseract.image_to_string(img)
+                        return pytesseract.image_to_string(load_image(file_path))
 
                     extracted_text = await asyncio.to_thread(_run_ocr)
                 except Exception as e:

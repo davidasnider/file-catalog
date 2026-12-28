@@ -4,8 +4,8 @@ import statistics
 from typing import Dict, Any
 
 import pytesseract
-from PIL import Image
 
+from src.core.image_file import load_image
 from src.core.plugin_registry import AnalyzerBase, register_analyzer
 from src.core.analyzer_names import OCR_CONFIDENCE_SCORER_NAME
 
@@ -40,10 +40,9 @@ class OCRConfidenceScorerPlugin(AnalyzerBase):
         try:
 
             def _get_ocr_data():
-                with Image.open(file_path) as img:
-                    return pytesseract.image_to_data(
-                        img, output_type=pytesseract.Output.DICT
-                    )
+                return pytesseract.image_to_data(
+                    load_image(file_path), output_type=pytesseract.Output.DICT
+                )
 
             data = await asyncio.to_thread(_get_ocr_data)
 

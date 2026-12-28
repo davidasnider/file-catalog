@@ -144,6 +144,11 @@ python -m src.scripts.scan_text_failures "/path/to/directory"
 - **Testing Global State**: When writing tests that modify global state, use `monkeypatch.setattr` or `unittest.mock.patch` to safely isolate state changes instead of simple `try...finally` blocks.
 - **Simulating Missing Dependencies**: When writing tests that simulate `ImportError` (or `ModuleNotFoundError`) for missing dependencies, use `patch.dict('sys.modules', {'module_name': None})` to safely mock the missing module.
 - **Image Analysis Separation**: The application separates image analysis concerns between plugins: `TextExtractorPlugin` uses local OCR strictly for text extraction, while `VisionAnalyzerPlugin` runs unconditionally on all images to generate multimodal visual descriptions. Text extractors should not fall back to Vision LLMs.
+- **Opening Images**: Open pictures for OCR and vision with `load_image` in `src/core/image_file.py`. When Pillow can't
+  read a file, it draws SVGs with `resvg-py`, decodes PSD, PICT and damaged JPEG files with PyAV, and falls back to the
+  preview inside a Canon CRW or damaged JPEG. A type that libmagic gets wrong belongs in `_WRONG_TYPES` in
+  `src/core/file_type.py`, not here. `widen_thin_image` stretches line pictures, because the model server refuses a
+  picture whose long side is over 200 times its short side.
 - **LLM Connection Caching**: `OpenAIProvider` implements connection caching via a class-level `_cache` dict and a
   `get_provider()` class method, so underlying HTTP clients are reused across file processing tasks.
 - **Idle GPU Review**: `src/scripts/idle_review.py` sends every LLM call through `IdleGate` (`src/core/gpu_idle.py`), which
