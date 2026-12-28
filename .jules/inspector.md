@@ -85,3 +85,11 @@ helper and parse via `plugin._parse_eml(str(path))` (sync, no asyncio needed); u
 encoded-word filename must include the trailing `?=` (`=?utf-8?B?...?=`) or
 `get_filename()` returns None. Also: `MAX_EMAILS_FROM_MBOX` truncation is untestable
 without 1000 messages — left uncovered on purpose.
+
+## 2026-12-28 - find_unread_reason covered
+**Learning:** `src/core/unread_text.py` had zero direct tests; added tests/test_unread_text.py
+(11 tests) covering empty-file short-circuit, document MIME/extension/tax-prefix matching,
+case-insensitive extensions, NEEDS_PASSWORD vs SUSPECTED lock reporting and the swallowed
+find_lock exception. Pattern: monkeypatch `src.core.unread_text.find_lock` (imported into the
+module namespace). Note: find_unread_reason calls path.stat() unguarded, so a missing file
+raises FileNotFoundError — callers must pass existing paths.
