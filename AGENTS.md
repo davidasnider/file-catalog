@@ -28,11 +28,12 @@ A robust, local-first AI document analysis pipeline that ingests heterogeneous a
 
 ### Development Setup
 ```bash
-# Sync dependencies
+# Install the system programs and Python packages (macOS, Debian or Ubuntu)
+make install
+# Install only the Python packages
 uv sync --all-extras --dev
-# Note: The system package "antiword" (e.g., `sudo apt-get install -y antiword`) is required for document extraction features and tests to run successfully.
-# Access and Money files need "mdbtools" and 7-Zip. macOS: `brew install mdbtools sevenzip`.
-# Debian or Ubuntu: `sudo apt-get install -y mdbtools 7zip`. The tests don't need them.
+# The tests need "antiword". Homebrew no longer has it, so `make install` only checks for it on macOS.
+# Add a new system program to the package lists in the Makefile.
 ```
 
 ### Running the Pipeline

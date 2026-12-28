@@ -91,14 +91,16 @@ Configuration is centrally managed via `pydantic-settings` in `src/core/config.p
 
 ### System Programs
 
-Some file types are read by programs that you install separately:
+Some file types are read by programs that `uv sync` can't install:
 
+- `tesseract` for text in pictures and scanned PDFs
+- `libmagic` to detect file types
 - `antiword` for old Word files (`.doc`)
 - `mdbtools` for Access and Money files
 - 7-Zip for Money backups
 
-On Debian or Ubuntu, install them with `sudo apt-get install antiword mdbtools 7zip`. On macOS, use
-`brew install mdbtools sevenzip`. Homebrew no longer has `antiword`.
+Run `make install` to install them with the Python packages, on macOS (with Homebrew), Debian or Ubuntu. Homebrew no
+longer has `antiword`, so on macOS you have to install it yourself. `make check-system` says which programs are missing.
 
 ### Performance: Incremental Scanning
 
