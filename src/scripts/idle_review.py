@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from setproctitle import setproctitle
 from sqlalchemy import delete, text, update
 from sqlmodel import select
 
@@ -587,6 +588,7 @@ async def _main(args: argparse.Namespace) -> int:
 
 
 def main() -> int:
+    setproctitle("file-catalog idle review")
     parser = argparse.ArgumentParser(
         description=(
             "Repair and review a few analysis results, but only while nothing else "

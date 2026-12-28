@@ -11,6 +11,7 @@ from collections import deque
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from typing import Dict, List, Tuple
+from setproctitle import setproctitle
 from sqlalchemy import func, text
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
@@ -1577,6 +1578,8 @@ async def run_standalone_judge():
 
 
 def main():
+    # Show this in Activity Monitor and ps, instead of "python"
+    setproctitle("file-catalog scan")
     parser = argparse.ArgumentParser(
         description="Scan a directory and run LLM analysis pipeline.",
         epilog=(
