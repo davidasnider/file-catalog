@@ -68,12 +68,23 @@ def test_unreadable_file_raises_the_first_error(tmp_path):
         _load(tmp_path, "a.jpg", b"\xff\xd8\xff not a picture")
 
 
+def test_huge_file_is_not_read_into_memory(tmp_path, monkeypatch):
+    monkeypatch.setattr("src.core.image_file.MAX_BYTES", 10)
+    with pytest.raises(Image.UnidentifiedImageError):
+        _load(tmp_path, "a.svg", _svg(20, 10, "red"))
+
+
 @pytest.mark.parametrize(
     ("size", "expected"),
-    [((800, 1), (800, 8)), ((6, 1400), (14, 1400)), ((300, 200), (300, 200))],
+    [
+        ((800, 1), (800, 8)),
+        ((6, 1400), (14, 1400)),
+        ((300, 200), (300, 200)),
+        ((1, 60000), (100, 10000)),
+    ],
 )
 def test_thin_images_are_widened(size, expected):
-    assert widen_thin_image(Image.new("RGB", size)).size == expected
+    assert widen_thin_image(Image.new("RGB", size), 1_000_000).size == expected
 
 
 @pytest.mark.parametrize("extension", ["png", "doc"])

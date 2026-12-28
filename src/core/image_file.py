@@ -2,7 +2,9 @@
 
 import io
 import logging
+import os
 import re
+from itertools import islice
 
 from PIL import Image
 
@@ -13,6 +15,9 @@ JPEG_SIGNATURE = b"\xff\xd8\xff"
 CANON_RAW_SIGNATURE = b"HEAPCCDR"  # Starts at byte 6
 PICT_VERSION_2 = b"\x00\x11\x02\xff"  # Starts at byte 522, after an empty header
 SVG_SIDE = 1024
+# The other readers hold the whole file in memory
+MAX_BYTES = 256 * 1024 * 1024
+MAX_PREVIEWS = 50
 
 
 def load_image(path: str) -> Image.Image:
@@ -36,6 +41,8 @@ def load_image(path: str) -> Image.Image:
 
 
 def _load_other(path: str) -> Image.Image | None:
+    if os.path.getsize(path) > MAX_BYTES:
+        return None
     with open(path, "rb") as file:
         data = file.read()
     if b"<svg" in data[:4096]:
@@ -80,7 +87,8 @@ def _decode_frame(data: bytes) -> Image.Image:
 def _largest_embedded_jpeg(data: bytes) -> Image.Image | None:
     """Return the biggest complete JPEG inside a file, such as a camera's preview."""
     largest = None
-    for match in re.finditer(re.escape(JPEG_SIGNATURE), data):
+    # Each try copies the rest of the file, so limit how many there are
+    for match in islice(re.finditer(re.escape(JPEG_SIGNATURE), data), MAX_PREVIEWS):
         try:
             with Image.open(io.BytesIO(data[match.start() :])) as image:
                 if (

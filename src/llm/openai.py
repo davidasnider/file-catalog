@@ -191,11 +191,12 @@ class OpenAIProvider(LLMProvider):
                 # Convert to RGB (standard for most VLMs)
                 image = load_image(path).convert("RGB")
 
+                image = widen_thin_image(image, config.vision_max_pixels)
+
                 # Prevent memory explosion and request payload limits
                 image = resize_image_for_vision(
                     image, config.vision_max_pixels, "OpenAI vision processing"
                 )
-                image = widen_thin_image(image)
 
                 # Encode to base64 from the potentially resized image
                 buffer = io.BytesIO()
