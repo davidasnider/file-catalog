@@ -95,12 +95,13 @@ Some file types are read by programs that `uv sync` can't install:
 
 - `tesseract` for text in pictures and scanned PDFs
 - `libmagic` to detect file types
-- `antiword` for old Word files (`.doc`)
+- `antiword` for old Word files (`.doc`). macOS includes `textutil`, which the app uses when `antiword` is missing or
+  finds no text
 - `mdbtools` for Access and Money files
 - 7-Zip for Money backups
 
-Run `make install` to install them with the Python packages, on macOS (with Homebrew), Debian or Ubuntu. Homebrew no
-longer has `antiword`, so on macOS you have to install it yourself. `make check-system` says which programs are missing.
+Run `make install` to install them with the Python packages, on macOS (with Homebrew), Debian or Ubuntu.
+`make check-system` says which programs are missing.
 
 ### Performance: Incremental Scanning
 

@@ -1,8 +1,9 @@
 # Installs what the app needs. `uv sync` covers only the Python packages.
 
+# Homebrew no longer has antiword. The app uses textutil, which macOS includes.
 BREW_PACKAGES := libmagic mdbtools sevenzip tesseract
 APT_PACKAGES := 7zip antiword libmagic1 mdbtools tesseract-ocr
-PROGRAMS := antiword mdb-export tesseract
+PROGRAMS := mdb-export tesseract
 
 OS := $(shell uname -s)
 APT := $(wildcard /usr/bin/apt-get)
@@ -38,5 +39,4 @@ check-system:
 		command -v $$program >/dev/null || echo "Missing: $$program"; \
 	done
 	@command -v 7zz >/dev/null || command -v 7z >/dev/null || echo "Missing: 7-Zip"
-	@command -v antiword >/dev/null || [ "$(OS)" != Darwin ] || \
-		echo "Homebrew no longer has antiword, so old Word files (.doc) can't be read."
+	@command -v antiword >/dev/null || command -v textutil >/dev/null || echo "Missing: antiword"

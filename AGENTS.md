@@ -32,7 +32,7 @@ A robust, local-first AI document analysis pipeline that ingests heterogeneous a
 make install
 # Install only the Python packages
 uv sync --all-extras --dev
-# The tests need "antiword". Homebrew no longer has it, so `make install` only checks for it on macOS.
+# The tests need Tesseract, and a program that reads .doc files: "antiword", or "textutil" on macOS.
 # Add a new system program to the package lists in the Makefile.
 ```
 

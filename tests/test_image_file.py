@@ -76,8 +76,9 @@ def test_thin_images_are_widened(size, expected):
     assert widen_thin_image(Image.new("RGB", size)).size == expected
 
 
-def test_text_named_png_is_text(tmp_path):
-    fake, real = tmp_path / "fake.png", tmp_path / "real.png"
+@pytest.mark.parametrize("extension", ["png", "doc"])
+def test_text_with_a_wrong_extension_is_text(tmp_path, extension):
+    fake, real = tmp_path / f"fake.{extension}", tmp_path / "real.png"
     fake.write_text("show(" + "1, " * 50 + "2)")
     Image.new("RGB", (4, 4)).save(real)
     assert detect_file_type(str(fake)) == "text/plain"
