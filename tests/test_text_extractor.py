@@ -209,6 +209,20 @@ async def test_text_extractor_pptx_mocked(tmp_path, mocker):
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("mime_type", ["image/svg+xml", "image/x-canon-crw"])
+async def test_text_extractor_ocr_uses_the_shared_image_loader(mocker, mime_type):
+    load = mocker.patch("src.plugins.text_extractor.load_image")
+    mocker.patch(
+        "src.plugins.text_extractor.pytesseract.image_to_string",
+        side_effect=lambda image: "Sign text" if image is load.return_value else "",
+    )
+
+    result = await TextExtractorPlugin().analyze("picture", mime_type, {})
+
+    assert result["text"] == "Sign text"
+
+
+@pytest.mark.asyncio
 async def test_text_extractor_ocr_exception(tmp_path, mocker):
     plugin = TextExtractorPlugin()
     test_file = tmp_path / "test.png"
@@ -219,9 +233,7 @@ async def test_text_extractor_ocr_exception(tmp_path, mocker):
         "src.plugins.text_extractor.pytesseract.image_to_string",
         side_effect=Exception("OCR Error"),
     )
-    # Mock PIL.Image.open to work with dummy file
-    mock_img = mocker.MagicMock()
-    mocker.patch("src.plugins.text_extractor.Image.open", return_value=mock_img)
+    mocker.patch("src.plugins.text_extractor.load_image")
 
     result = await plugin.analyze(str(test_file), "image/png", {})
 
@@ -241,9 +253,7 @@ async def test_text_extractor_image_no_text(tmp_path, mocker):
     mocker.patch(
         "src.plugins.text_extractor.pytesseract.image_to_string", return_value="   "
     )
-    # Mock PIL.Image.open to work with dummy file
-    mock_img = mocker.MagicMock()
-    mocker.patch("src.plugins.text_extractor.Image.open", return_value=mock_img)
+    mocker.patch("src.plugins.text_extractor.load_image")
 
     result = await plugin.analyze(str(test_file), "image/png", {})
 

@@ -7,12 +7,26 @@ from src.core.analyzer_names import TEXT_EXTRACTOR_NAME
 
 
 @pytest.mark.asyncio
-async def test_antiword_presence():
-    """Verify that antiword is installed and in the PATH."""
-    assert shutil.which("antiword") is not None, (
-        "antiword is not installed or not in PATH. "
-        "Install antiword to enable .doc extraction."
+async def test_doc_reader_presence():
+    assert shutil.which("antiword") or shutil.which("textutil"), (
+        "Run `make install` to install antiword, which reads .doc files."
     )
+
+
+@pytest.mark.asyncio
+async def test_doc_uses_textutil_when_antiword_finds_nothing(mocker):
+    mocker.patch("src.plugins.text_extractor.shutil.which", return_value="/bin/x")
+    replies = {"antiword": (1, b""), "textutil": (0, b"Old letter")}
+
+    async def fake_exec(program, *args, **kwargs):
+        code, output = replies[program]
+        return MagicMock(
+            returncode=code, communicate=AsyncMock(return_value=(output, b""))
+        )
+
+    mocker.patch("asyncio.create_subprocess_exec", fake_exec)
+    result = await TextExtractorPlugin().analyze("a.doc", "application/msword", {})
+    assert result["text"] == "Old letter"
 
 
 @pytest.mark.asyncio

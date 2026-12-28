@@ -37,7 +37,6 @@ DOCUMENT_TYPES = {
     "application/x-mswrite",
     "application/x-ole-storage",
     "application/x-winhelp",
-    "image/x-pict",
     "message/rfc822",
     "text/rtf",
 }

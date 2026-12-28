@@ -1,7 +1,8 @@
 import itertools
 
+import pytesseract
 import pytest
-from PIL import Image
+from PIL import Image, ImageDraw
 
 from src.plugins import text_extractor
 from src.plugins.text_extractor import TextExtractorPlugin
@@ -22,6 +23,26 @@ async def test_scanned_pdf_uses_ocr_and_skips_a_failed_page(scanned_pdf, mocker)
     )
     result = await TextExtractorPlugin().analyze(scanned_pdf, "application/pdf", {})
     assert result["text"] == "Page one\n\nPage three"
+
+
+async def test_ocr_reads_real_words(tmp_path):
+    """Runs Tesseract itself. `make install` installs it."""
+    path = tmp_path / "sign.png"
+    picture = Image.new("RGB", (700, 120), "white")
+    ImageDraw.Draw(picture).text((20, 20), "Harbor Street", "black", font_size=64)
+    picture.save(path)
+    result = await TextExtractorPlugin().analyze(str(path), "image/png", {})
+    assert result["text"].strip() == "Harbor Street"
+
+
+@pytest.mark.parametrize("mime_type", ["application/pdf", "image/png"])
+async def test_missing_tesseract_fails_the_task(scanned_pdf, mocker, mime_type):
+    mocker.patch("src.plugins.text_extractor.load_image")
+    mocker.patch(
+        "pytesseract.image_to_string", side_effect=pytesseract.TesseractNotFoundError
+    )
+    with pytest.raises(pytesseract.TesseractNotFoundError):
+        await TextExtractorPlugin().analyze(scanned_pdf, mime_type, {})
 
 
 async def test_page_render_failure_skips_only_that_page(scanned_pdf, mocker):

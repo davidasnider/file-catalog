@@ -27,6 +27,7 @@ dependencies = [
     "python-magic>=0.4.27",
     "python-pptx>=1.0.2",
     "pyyaml>=6.0.3",
+    "resvg-py>=0.6.0",
     "rich>=14.3.3",
     "sqlmodel>=0.0.37",
     "streamlit[pdf]>=1.69.0",

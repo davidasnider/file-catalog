@@ -6,7 +6,6 @@ import time
 from typing import Dict, Any
 import pdfplumber
 import pytesseract
-from PIL import Image
 import xlrd
 from hachoir.parser import createParser
 from hachoir.metadata import extractMetadata
@@ -32,6 +31,7 @@ from src.core.office_text import (
     read_docx,
     read_xlsx,
 )
+from src.core.image_file import load_image
 from src.core.unread_text import find_unread_reason
 from src.llm.factory import get_document_provider
 
@@ -45,6 +45,9 @@ SUPPORTED_IMAGE_TYPES = {
     "image/gif",
     "image/webp",
     "image/vnd.adobe.photoshop",
+    "image/svg+xml",
+    "image/x-canon-crw",
+    "image/x-pict",
 }
 
 
@@ -59,12 +62,59 @@ _OCR_PAGE_TIMEOUT = 120
 _OCR_TOTAL_BUDGET_SECONDS = 30 * 60
 
 
+# Programs that print the text of an old Word file, best first. macOS includes textutil.
+_DOC_READERS = (
+    ("antiword", "-t"),
+    (
+        "textutil",
+        *("-convert", "txt", "-stdout", "-noload"),
+        *("-format", "doc", "-encoding", "UTF-8"),
+    ),
+)
+
+
+async def _read_doc(file_path: str) -> str:
+    """Return the text from the first program that finds any, or ""."""
+    readers = [args for args in _DOC_READERS if shutil.which(args[0])]
+    if not readers:
+        logger.warning(f"Skipping {file_path}: install antiword to read .doc files.")
+    for args in readers:
+        proc = None
+        try:
+            proc = await asyncio.create_subprocess_exec(
+                *args,
+                file_path,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE,
+            )
+            # Corrupt documents can hang the program
+            stdout, stderr = await asyncio.wait_for(proc.communicate(), timeout=30.0)
+        except asyncio.TimeoutError:
+            logger.error(f"{args[0]} TIMED OUT for {file_path}")
+            proc.kill()
+            await proc.wait()
+            continue
+        except Exception as e:
+            logger.error(f"Failed to run {args[0]} for {file_path}: {e}")
+            continue
+        text = stdout.decode("utf-8", errors="replace")
+        if proc.returncode == 0 and text.strip():
+            return text
+        logger.warning(
+            f"{args[0]} found no text in {file_path} (code {proc.returncode}): "
+            f"{stderr.decode('utf-8', errors='replace')}"
+        )
+    return ""
+
+
 def _ocr_page(page) -> str:
     """OCR a single PDF page; returns "" if rendering or Tesseract fails."""
     try:
         with _PDF_RENDER_LOCK:
             image = page.to_image(resolution=200).original
         return pytesseract.image_to_string(image, timeout=_OCR_PAGE_TIMEOUT).strip()
+    except pytesseract.TesseractNotFoundError:
+        raise  # Fail the task, so it is tried again once Tesseract is installed
     except (
         RuntimeError,
         ValueError,
@@ -163,10 +213,11 @@ class TextExtractorPlugin(AnalyzerBase):
                 try:
 
                     def _run_ocr():
-                        with Image.open(file_path) as img:
-                            return pytesseract.image_to_string(img)
+                        return pytesseract.image_to_string(load_image(file_path))
 
                     extracted_text = await asyncio.to_thread(_run_ocr)
+                except pytesseract.TesseractNotFoundError:
+                    raise  # Not a problem with the picture, so the task must be retried
                 except Exception as e:
                     logger.warning(f"Pytesseract failed for {file_path}: {e}")
                     return {
@@ -231,45 +282,7 @@ class TextExtractorPlugin(AnalyzerBase):
 
                 extracted_text = await asyncio.to_thread(_read_cdx)
             elif mime_type == "application/msword":
-                antiword_path = shutil.which("antiword")
-                if antiword_path:
-                    try:
-                        # Use asyncio to run the subprocess without blocking the event loop
-                        proc = await asyncio.create_subprocess_exec(
-                            antiword_path,
-                            "-t",
-                            file_path,
-                            stdout=asyncio.subprocess.PIPE,
-                            stderr=asyncio.subprocess.PIPE,
-                        )
-                        try:
-                            # Add a 30-second timeout to handle corrupt or hung documents
-                            stdout, stderr = await asyncio.wait_for(
-                                proc.communicate(), timeout=30.0
-                            )
-                            if proc.returncode == 0:
-                                extracted_text = stdout.decode(
-                                    "utf-8", errors="replace"
-                                )
-                            else:
-                                logger.error(
-                                    f"Antiword failed for {file_path} (code {proc.returncode}): {stderr.decode('utf-8', errors='replace')}"
-                                )
-                                extracted_text = ""
-                        except asyncio.TimeoutError:
-                            logger.error(f"Antiword TIMED OUT for {file_path}")
-                            proc.kill()
-                            await proc.wait()
-                            extracted_text = ""
-                    except Exception as e:
-                        logger.error(f"Failed to run antiword for {file_path}: {e}")
-                        extracted_text = ""
-                else:
-                    logger.warning(
-                        f"Skipping {file_path}: 'antiword' is not installed. "
-                        "Please install 'antiword' and ensure it is on your PATH for legacy .doc support."
-                    )
-                    extracted_text = ""
+                extracted_text = await _read_doc(file_path)
             elif mime_type == "application/vnd.ms-excel":
                 try:
 
