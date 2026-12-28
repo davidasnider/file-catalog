@@ -513,6 +513,25 @@ async def print_failed(limit: int) -> None:
             print(f"[{review.id}] {review.check_name}: {path}\n    {review.reasoning}")
 
 
+def _format_scores(raw: Optional[str]) -> str:
+    """Turn the stored JSON scores into one readable line."""
+    if not raw:
+        return "-"
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return raw
+    if not isinstance(data, dict):
+        return raw
+    parts = []
+    for side in ("current", "proposed"):
+        metrics = data.get(side)
+        if isinstance(metrics, dict):
+            rendered = ", ".join(f"{key} {value}" for key, value in metrics.items())
+            parts.append(f"{side}: {rendered}")
+    return "; ".join(parts) if parts else raw
+
+
 async def print_review(review_id: int) -> bool:
     async with async_session_maker() as session:
         review = await session.get(ReviewResult, review_id)
@@ -524,7 +543,7 @@ async def print_review(review_id: int) -> bool:
     print(f"File: {doc.path}")
     print(f"Check: {review.check_name}, {review.verdict}, by {review.model}")
     print(f"Reasoning: {review.reasoning}")
-    print(f"Scores: {review.scores}")
+    print(f"Scores: {_format_scores(review.scores)}")
     if review.verdict != "REPAIRED" and _digest(task.result_data) != review.result_hash:
         print("Note: the current result changed after this review.")
     for title, data in (

@@ -123,3 +123,14 @@ the old strings, so no test changes were needed.
 **Action:** Remaining open ideas: raw-value formatting in other CLI output (check
 find_locked_files.py, idle_review.py summaries), or Streamlit destructive-button
 confirmations. The dashboard pages (files.py, processing.py) are already well polished.
+
+## 2026-12-28 - Readable judge scores in idle_review.py --show
+**Learning:** `idle_review.py --show <id>` printed the stored JSON scores as a raw
+string (`Scores: {"current": {"accuracy": 2, ...}}`). It now renders one readable
+line via `_format_scores` ("current: accuracy 2, coverage 3; proposed: accuracy 5"),
+falling back to the raw string when it is not valid JSON. The stored format stays
+unchanged; only display changed. No tests asserted the old output.
+**Action:** Remaining open ideas: raw-value formatting in other CLI output
+(find_locked_files.py prints only counts, looks fine; check extract_and_cleanup_*
+summaries), or Streamlit destructive-button confirmations. The dashboard pages are
+already well polished.
