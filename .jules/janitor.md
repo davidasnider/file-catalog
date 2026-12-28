@@ -11,3 +11,8 @@ variables slip through lint. `uv run ruff check --select F401,F841,B007 src` sti
 flags a few (delete_duplicates.py, extract_and_cleanup_mbox.py x2,
 invalidate_failed_tasks.py) — future janitor runs can remove one per run. Plugin
 classes and SQLAlchemy event callbacks are live despite grep misses (see earlier entry).
+
+## 2026-12-28 - Removed unused size loop variable in delete_duplicates
+**Learning:** One B007 item from the 2026-12-25 entry is now fixed (delete_duplicates.py).
+Remaining for future runs: extract_and_cleanup_mbox.py lines 232 ('msg') and 276
+('root_id'), invalidate_failed_tasks.py line 163 ('i'). Fix one per run.
