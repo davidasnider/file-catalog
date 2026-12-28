@@ -157,3 +157,16 @@ error handling (log + skip) are unchanged. The existing tests in tests/test_open
 single and multi-image paths, so no new test was needed.
 **Action:** Don't re-audit openai.py's process_image; the remaining LLM-provider methods
 (generate, transcribe, convert_document) are already non-blocking or offloaded.
+
+## 2026-12-28 - fetch_smart_filter_counts consolidated to one query
+**Learning:** `fetch_smart_filter_counts` in `src/ui/queries.py` ran four separate
+`COUNT(DISTINCT document_id)` queries over AnalysisTask (one per smart filter), each a
+full json_valid/json_extract scan, on every Processing page render (cached 300s). It now
+builds one SELECT with four `count(DISTINCT ...) FILTER (WHERE <condition>)` aggregates
+via SQLAlchemy's `.filter()` on the aggregate — verified identical output and key order
+against the old per-filter queries. SQLite 3.50 in this env supports FILTER + DISTINCT.
+**Action:** Don't re-audit fetch_smart_filter_counts; it is one scan now. The rest of
+src/ui/queries.py was already cached and batched; app_pages/files.py, details.py,
+gallery.py and previews.py were audited this run and are clean. gpu_idle.py's polling
+loop is by design; scan_text_failures.py / find_locked_files.py / invalidate_failed_tasks.py
+are occasional CLI scripts with no N+1.

@@ -247,15 +247,20 @@ def fetch_mime_type_counts() -> dict[str, int]:
 @st.cache_data(ttl=300, show_spinner=False)
 def fetch_smart_filter_counts() -> dict[str, int]:
     """Return the number of files that match each smart filter."""
-    return {
-        name: _run(
-            select(func.count(AnalysisTask.document_id.distinct())).where(
-                _smart_condition(name)
-            ),
-            lambda result: result.scalar_one(),
-        )
-        for name in SMART_FILTERS
-    }
+    # One scan of AnalysisTask instead of one per filter: each count only
+    # includes the rows its FILTER condition matches.
+    counts = _run(
+        select(
+            *[
+                func.count(AnalysisTask.document_id.distinct()).filter(
+                    _smart_condition(name)
+                )
+                for name in SMART_FILTERS
+            ]
+        ),
+        lambda result: result.one(),
+    )
+    return dict(zip(SMART_FILTERS, counts))
 
 
 @st.cache_data(ttl=5, show_spinner=False)
