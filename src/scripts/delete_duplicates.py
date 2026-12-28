@@ -89,7 +89,7 @@ def find_duplicates(directory: str) -> dict[str, list[str]] | None:
             size_groups[stat_result.st_size].append(file_path)
 
     # Phase 2: Only hash files that share a size with at least one other
-    for size, paths in size_groups.items():
+    for paths in size_groups.values():
         if len(paths) < 2:
             # Unique size — cannot be a duplicate
             continue
