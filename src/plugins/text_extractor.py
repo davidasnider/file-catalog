@@ -45,6 +45,8 @@ SUPPORTED_IMAGE_TYPES = {
     "image/gif",
     "image/webp",
     "image/vnd.adobe.photoshop",
+    "image/svg+xml",
+    "image/x-canon-crw",
     "image/x-pict",
 }
 
