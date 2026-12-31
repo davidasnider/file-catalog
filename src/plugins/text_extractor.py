@@ -456,7 +456,7 @@ class TextExtractorPlugin(AnalyzerBase):
                 extracted_text = await asyncio.to_thread(read_text_file, file_path)
             elif file_path.lower().endswith(LEGACY_EXTENSIONS):
                 extracted_text = await asyncio.to_thread(read_legacy_file, file_path)
-            elif mime_type == ONENOTE_MIME:
+            elif mime_type == ONENOTE_MIME or file_path.lower().endswith(".one"):
                 extracted_text = await asyncio.to_thread(read_onenote, file_path)
             else:
                 # The check below decides whether this is a failure.

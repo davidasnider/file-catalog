@@ -7,7 +7,8 @@ import pytest
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 from cryptography.hazmat.primitives.ciphers.modes import ECB
 
-from src.core.legacy_text import ITUNES_KEY
+from src.core import legacy_text
+from src.core.legacy_text import ITUNES_KEY, read_legacy_file
 from src.plugins.text_extractor import TextExtractorPlugin
 
 
@@ -131,3 +132,16 @@ async def test_damaged_file_still_fails(tmp_path, name, data):
     path.write_bytes(data)
     with pytest.raises(ValueError, match="No text extracted"):
         await TextExtractorPlugin().analyze(str(path), "application/octet-stream", {})
+
+
+def test_oversized_family_tree_is_not_read(tmp_path, monkeypatch):
+    # The file is never loaded into memory when it exceeds the limit.
+    monkeypatch.setattr(legacy_text, "MAX_FAMILY_TREE_BYTES", 32)
+    path = tmp_path / "a.ftm"
+    path.write_bytes(family_tree())
+    assert read_legacy_file(str(path)) == ""
+
+
+def test_oversized_family_tree_member_is_not_read(monkeypatch):
+    monkeypatch.setattr(legacy_text, "MAX_FAMILY_TREE_BYTES", 32)
+    assert legacy_text._read_family_tree(family_tree()) == ""

@@ -60,6 +60,17 @@ async def test_reads_each_text_once(tmp_path):
     assert await read(tmp_path, data) == "Café\nSecond note"
 
 
+async def test_reads_by_extension_when_mime_is_unknown(tmp_path):
+    # libmagic often reports .one files as application/octet-stream.
+    note = object_data((NUMBER, bytes(4)), (RICH_TEXT, "Café\0".encode("utf-16-le")))
+    path = tmp_path / "notes.one"
+    path.write_bytes(section(note))
+    result = await TextExtractorPlugin().analyze(
+        str(path), "application/octet-stream", {}
+    )
+    assert result["text"] == "Café"
+
+
 @pytest.mark.parametrize(
     ("data", "reason"),
     [
