@@ -1,8 +1,10 @@
-"""Readers for small personal file formats: notes, music, macros, mail indexes and movies."""
+"""Readers for small personal file formats, such as notes, music, movies and family trees."""
 
+import io
 import os
 import re
 import struct
+import zipfile
 import zlib
 from collections.abc import Callable
 from pathlib import Path
@@ -23,6 +25,8 @@ LEGACY_EXTENSIONS = (
     ".002",
     ".amc",
     ".bak",  # Backups of movie catalogs
+    ".ftm",
+    ".ftmb",
 )
 
 NOTE_MARK = b"\xfe\xff\xff\xff"
@@ -40,6 +44,11 @@ EUDORA_HEADER, EUDORA_RECORD = 104, 218
 MOVIE_HEADER = 65
 MAX_MOVIE_STRING = 60_000
 PICTURE_MARKS = (b"\xff\xd8\xff", b"\x89PNG", b"GIF8", b"BM")
+
+MAX_FAMILY_TREE_BYTES = 200_000_000
+# Kind 8, length, 0, owner, 0, then text that starts with a printable character
+FAMILY_TREE_TEXT = re.compile(rb"(?s)(?=\x08\0(..)\0\0..\0\0[\x20-\xff])")
+
 CONTROL_CHARACTERS = re.compile(rb"[\x00-\x08\x0b\x0c\x0e-\x1f]")
 
 
@@ -150,6 +159,34 @@ def _read_movie_catalog(data: bytes) -> str:
     return "\n".join(strings)
 
 
+def _read_family_tree(data: bytes) -> str:
+    """Read the names and places in a Family Tree Maker file, each one once."""
+    texts: dict[str, None] = {}
+    for match in FAMILY_TREE_TEXT.finditer(data):
+        start = match.start() + 10
+        end = match.start() + int.from_bytes(match[1], "little")
+        value = data[start:end].removesuffix(b"\0")
+        if not value or CONTROL_CHARACTERS.search(value):
+            continue
+        text = value.decode("cp1252", errors="replace")
+        # Single words are the program's own labels. Names look like "Ann /Lee/".
+        if " " in text or "/" in text:
+            texts.setdefault(" ".join(re.sub(r"[/|]", " ", text).split()))
+    return "\n".join(filter(None, texts))
+
+
+def _read_family_tree_backup(data: bytes) -> str:
+    """Read the one family tree in a backup, which is a zip archive."""
+    with zipfile.ZipFile(io.BytesIO(data)) as archive:
+        for member in archive.infolist():
+            if (
+                member.filename.lower().endswith(".ftm")
+                and member.file_size <= MAX_FAMILY_TREE_BYTES
+            ):
+                return _read_family_tree(archive.read(member))
+    return ""
+
+
 # The extensions, first bytes and reader of each format
 _FORMATS: tuple[tuple[tuple[str, ...], bytes, Callable[[bytes], str]], ...] = (
     ((".nwn",), b"BSNW", _read_sticky_notes),
@@ -157,6 +194,8 @@ _FORMATS: tuple[tuple[tuple[str, ...], bytes, Callable[[bytes], str]], ...] = (
     ((".kex", ".~kex"), b"KE", _read_keyboard_macros),
     ((".toc", ".001", ".002"), b"1\0", _read_eudora_index),
     ((".amc", ".bak"), b" AMC_", _read_movie_catalog),
+    ((".ftm",), b"\x04\0\x03\0", _read_family_tree),
+    ((".ftmb",), b"PK", _read_family_tree_backup),
 )
 
 

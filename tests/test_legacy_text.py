@@ -1,4 +1,6 @@
+import io
 import struct
+import zipfile
 import zlib
 
 import pytest
@@ -60,6 +62,21 @@ def movie_catalog() -> bytes:
     return b" AMC_3.5 Ant Movie Catalog".ljust(65, b"\0") + bytes(7) + strings
 
 
+def family_tree(backup: bool = False) -> bytes:
+    texts = (b"Ann /Caf\xe9/", b"ADDR", b"Ann /Caf\xe9/", b"/Salem, Ohio|//", b"a\1 b")
+    records = b"".join(
+        struct.pack("<HHHHH", 8, len(text) + 11, 0, 1, 0) + text + b"\0"
+        for text in texts
+    )
+    data = b"\x04\0\x03\0" + bytes(60) + records
+    if not backup:
+        return data
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w") as archive:
+        archive.writestr("tree.FTM", data)
+    return file.getvalue()
+
+
 @pytest.mark.parametrize(
     ("name", "data", "expected"),
     [
@@ -70,6 +87,8 @@ def movie_catalog() -> bytes:
         ("a.~kex", keyboard_macros(), "Hello\nDear Sir"),
         ("a.001", eudora_index(), "09:15 AM 1/2/2003 Ann Lunch"),
         ("a.bak", movie_catalog(), "Matrix, The\n1999 film\nBMX race"),
+        ("a.ftm", family_tree(), "Ann Café\nSalem, Ohio"),
+        ("a.ftmb", family_tree(backup=True), "Ann Café\nSalem, Ohio"),
     ],
 )
 async def test_reads_format(tmp_path, name, data, expected):
