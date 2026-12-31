@@ -63,6 +63,20 @@ def test_canon_raw_uses_its_largest_preview(tmp_path):
     assert _load(tmp_path, "a.crw", data + _jpeg((32, 32))).size == (64, 48)
 
 
+def test_metafile_uses_its_largest_bitmap(tmp_path):
+    records = struct.pack("<II", 1, 88).ljust(40, b"\0") + b" EMF".ljust(48, b"\0")
+    for size, color in ((2, "blue"), (6, "red")):
+        data = io.BytesIO()
+        Image.new("RGB", (size, size), color).save(data, "BMP")
+        info, pixels = data.getvalue()[14:54], data.getvalue()[54:]
+        offsets = struct.pack("<4I", 80, len(info), 80 + len(info), len(pixels))
+        body = bytes(40) + offsets + bytes(16) + info + pixels
+        records += struct.pack("<II", 81, 8 + len(body)) + body
+    image = _load(tmp_path, "a.emf", records)
+    assert image.size == (6, 6)
+    assert image.getpixel((0, 0)) == (255, 0, 0)
+
+
 def test_unreadable_file_raises_the_first_error(tmp_path):
     with pytest.raises(Image.UnidentifiedImageError):
         _load(tmp_path, "a.jpg", b"\xff\xd8\xff not a picture")

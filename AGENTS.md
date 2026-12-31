@@ -151,7 +151,9 @@ python -m src.scripts.scan_text_failures "/path/to/directory"
   read a file, it draws SVGs with `resvg-py`, decodes PSD, PICT and damaged JPEG files with PyAV, and falls back to the
   preview inside a Canon CRW or damaged JPEG. A type that libmagic gets wrong belongs in `_WRONG_TYPES` in
   `src/core/file_type.py`, not here. `widen_thin_image` stretches line pictures, because the model server refuses a
-  picture whose long side is over 200 times its short side.
+  picture whose long side is over 200 times its short side. From an EMF it takes the largest bitmap, not the drawing.
+- **Old Office Files**: `src/core/office_text.py` reads the slides of old `.ppt` files and skips the template's prompts.
+  It uses OCR on the pictures in a `.docx` only when the file has no other text.
 - **LLM Connection Caching**: `OpenAIProvider` implements connection caching via a class-level `_cache` dict and a
   `get_provider()` class method, so underlying HTTP clients are reused across file processing tasks.
 - **Idle GPU Review**: `src/scripts/idle_review.py` sends every LLM call through `IdleGate` (`src/core/gpu_idle.py`), which
