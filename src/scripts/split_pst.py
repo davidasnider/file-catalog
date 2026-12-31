@@ -79,7 +79,10 @@ def split_mailboxes(files: list[Path], output: Path) -> dict[str, int]:
         # OSError covers disk full and permission errors; SubprocessError also covers
         # TimeoutExpired.
         except (ValueError, RuntimeError, OSError, subprocess.SubprocessError) as exc:
-            logger.error(f"Skipping mailbox {number} of {len(files)} ({file}): {exc}")
+            logger.error(
+                f"Skipping mailbox {number} of {len(files)} ({file}): {exc}. "
+                "Delete the output folder before running again."
+            )
             counts["failed"] += 1
             continue
         logger.info(f"Mailbox {number} of {len(files)} is done: {counts}")

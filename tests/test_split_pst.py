@@ -4,6 +4,7 @@ import sys
 
 import pytest
 
+import src.scripts.split_pst as split_module
 from src.core.file_type import correct_mime_type
 from src.core.outlook_mailbox import DEFAULT_READ_TIMEOUT, read_timeout, read_tmpdir
 from src.plugins.text_extractor import TextExtractorPlugin
@@ -80,30 +81,22 @@ def test_read_tmpdir_is_configurable(monkeypatch, tmp_path):
     assert read_tmpdir() == str(tmp_path)
 
 
-def test_a_damaged_mailbox_does_not_abort_the_run(mailbox, tmp_path):
-    damaged = tmp_path / "b.pst"
-    damaged.write_text("damaged")
-    counts = split_mailboxes([damaged, mailbox], tmp_path / "mail")
-    # The damaged mailbox is skipped and the intact one is still split.
-    assert counts == {"written": 2, "duplicates": 1, "junk": 1, "failed": 1}
-    assert sorted(f.name for f in (tmp_path / "mail").iterdir()) == ["02_a"]
-
-
-def test_an_oserror_does_not_abort_the_run(mailbox, tmp_path, monkeypatch):
-    import src.scripts.split_pst as module
-
-    real_open = module.open_mailbox
+@pytest.mark.parametrize("failure", ["damaged", "oserror"])
+def test_one_failure_does_not_abort_the_run(mailbox, tmp_path, monkeypatch, failure):
+    real_open = split_module.open_mailbox
     first = True
 
     def flaky(path):
+        # A damaged file fails inside readpst; the oserror case fails to open it.
         nonlocal first
-        if first:
+        if failure == "oserror" and first:
             first = False
             raise PermissionError("disk full")
         return real_open(path)
 
-    monkeypatch.setattr(module, "open_mailbox", flaky)
+    monkeypatch.setattr(split_module, "open_mailbox", flaky)
     damaged = tmp_path / "b.pst"
+    damaged.write_text("damaged")
     counts = split_mailboxes([damaged, mailbox], tmp_path / "mail")
     assert counts == {"written": 2, "duplicates": 1, "junk": 1, "failed": 1}
     assert sorted(f.name for f in (tmp_path / "mail").iterdir()) == ["02_a"]
