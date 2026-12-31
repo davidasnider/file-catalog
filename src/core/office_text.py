@@ -4,6 +4,7 @@ import logging
 import re
 import struct
 import tempfile
+import time
 import zipfile
 from pathlib import Path
 
@@ -28,6 +29,9 @@ PICTURE_TIMEOUT = 120
 # cannot keep a worker busy for hours.
 MAX_PICTURES = 50
 MAX_PICTURE_BYTES = 20_000_000
+# Total time budget for OCR in one file. A worker thread cannot be cancelled mid-run,
+# so the budget bounds the whole task to roughly this plus one picture timeout.
+TOTAL_OCR_BUDGET = 600
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0e-\x1f]")
 
 
@@ -56,6 +60,7 @@ def read_docx_pictures(file_path: str) -> str:
     """Read the words in a .docx file's pictures with OCR, for files without other text."""
     texts = []
     with zipfile.ZipFile(file_path) as archive, tempfile.TemporaryDirectory() as folder:
+        deadline = time.monotonic() + TOTAL_OCR_BUDGET
         read = 0
         for name in archive.namelist():
             if not name.startswith("word/media/"):
@@ -63,7 +68,9 @@ def read_docx_pictures(file_path: str) -> str:
             # Skip oversized entries, so a crafted zip cannot inflate too much in memory.
             if archive.getinfo(name).file_size > MAX_PICTURE_BYTES:
                 continue
-            if read >= MAX_PICTURES:
+            # Bound the count and the total OCR time; a slow or blank scan must not
+            # hold the worker for an hour per picture.
+            if read >= MAX_PICTURES or time.monotonic() > deadline:
                 break
             # Count every attempt: a failed or slow OCR still costs up to the timeout.
             read += 1
@@ -116,7 +123,14 @@ def read_write(file_path: str) -> str:
         return ""
     end = struct.unpack_from("<I", data, 14)[0]
     text = data[WRITE_HEADER:end].decode("cp1252", errors="replace")
-    lines = [line for line in text.split("\r\n") if not CONTROL_CHARACTERS.search(line)]
+    # Write marks picture paragraphs with a leading \x08. Text paragraphs can hold
+    # control characters too (page-number markers and the like), so drop only those
+    # characters instead of losing the whole paragraph.
+    lines = [
+        CONTROL_CHARACTERS.sub("", line)
+        for line in text.split("\r\n")
+        if not line.startswith("\x08")
+    ]
     return "\n".join(lines).replace("\f", "\n")
 
 

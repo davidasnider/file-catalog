@@ -8,9 +8,11 @@ from PIL import Image
 
 from src.core.office_text import (
     DOCX_MIME,
+    TOTAL_OCR_BUDGET,
     WRITE_MIME,
     XLSX_MIME,
     clean_converted_markdown,
+    read_docx_pictures,
     sample_sheets,
 )
 from src.plugins.text_extractor import TextExtractorPlugin
@@ -162,10 +164,45 @@ async def test_docx_with_only_a_picture_is_read_with_ocr(
             await analysis
 
 
-async def test_write_file_skips_pictures(tmp_path):
-    text = b"Caf\xe9\r\n\x08\0picture\r\nSecond line\r\n"
+def write_file(tmp_path, text: bytes) -> str:
     header = b"\x31\xbe".ljust(14, b"\0") + struct.pack("<I", 128 + len(text))
     path = tmp_path / "a.wri"
     path.write_bytes(header.ljust(128, b"\0") + text + b"formatting")
-    result = await TextExtractorPlugin().analyze(str(path), WRITE_MIME, {})
+    return str(path)
+
+
+async def test_write_file_skips_pictures(tmp_path):
+    text = b"Caf\xe9\r\n\x08\0picture\r\nSecond line\r\n"
+    result = await TextExtractorPlugin().analyze(
+        write_file(tmp_path, text), WRITE_MIME, {}
+    )
     assert result["text"] == "Caf\xe9\nSecond line"
+
+
+async def test_write_file_keeps_paragraphs_with_control_characters(tmp_path):
+    text = b"Pay\x01load marker\r\nCaf\xe9 \x07page 2\r\n"
+    result = await TextExtractorPlugin().analyze(
+        write_file(tmp_path, text), WRITE_MIME, {}
+    )
+    assert result["text"] == "Payload marker\nCaf\xe9 page 2"
+
+
+def test_docx_picture_ocr_stops_when_the_time_budget_runs_out(tmp_path, mocker):
+    document = docx.Document()
+    for i in range(2):
+        picture = tmp_path / f"picture{i}.png"
+        Image.new("RGB", (20, 20)).save(picture)
+        document.add_picture(str(picture))
+    path = tmp_path / "file.docx"
+    document.save(path)
+    ocr = mocker.patch("pytesseract.image_to_string", return_value="word")
+    # Deadline, first picture check (inside the budget), second check (past it).
+    mocker.patch(
+        "src.core.office_text.time.monotonic",
+        side_effect=[0.0, TOTAL_OCR_BUDGET - 1, TOTAL_OCR_BUDGET + 1],
+    )
+
+    text = read_docx_pictures(str(path))
+
+    assert ocr.call_count == 1
+    assert text == "word"
