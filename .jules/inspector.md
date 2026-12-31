@@ -93,3 +93,15 @@ case-insensitive extensions, NEEDS_PASSWORD vs SUSPECTED lock reporting and the 
 find_lock exception. Pattern: monkeypatch `src.core.unread_text.find_lock` (imported into the
 module namespace). Note: find_unread_reason calls path.stat() unguarded, so a missing file
 raises FileNotFoundError — callers must pass existing paths.
+
+## 2026-12-30 - OpenAIProvider kwargs preparation covered
+**Learning:** `src/llm/openai.py::_prepare_chat_kwargs` had zero direct tests; added
+tests/test_openai_kwargs.py (16 tests) covering the o1/o3 reasoning branch
+(reasoning_effort, max_completion_tokens, no temperature), the extra_body
+"thinking" branch for local servers, None-value omission, the OpenAI whitelist
+that drops arbitrary plugin kwargs (they would raise TypeError and fail the task),
+response_format consumption, `_get_kwargs_hash` order-insensitivity/"default" for
+empty kwargs, and generate()'s json/json_schema/None response-format mapping. Note:
+generate() always passes `response_format=` explicitly to the client (possibly None),
+so assert on its value, not on absence. No new tests for get_context_window/
+get_max_output_tokens (one-liners reading config).
