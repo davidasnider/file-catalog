@@ -89,6 +89,26 @@ def test_a_damaged_mailbox_does_not_abort_the_run(mailbox, tmp_path):
     assert sorted(f.name for f in (tmp_path / "mail").iterdir()) == ["02_a"]
 
 
+def test_an_oserror_does_not_abort_the_run(mailbox, tmp_path, monkeypatch):
+    import src.scripts.split_pst as module
+
+    real_open = module.open_mailbox
+    first = True
+
+    def flaky(path):
+        nonlocal first
+        if first:
+            first = False
+            raise PermissionError("disk full")
+        return real_open(path)
+
+    monkeypatch.setattr(module, "open_mailbox", flaky)
+    damaged = tmp_path / "b.pst"
+    counts = split_mailboxes([damaged, mailbox], tmp_path / "mail")
+    assert counts == {"written": 2, "duplicates": 1, "junk": 1, "failed": 1}
+    assert sorted(f.name for f in (tmp_path / "mail").iterdir()) == ["02_a"]
+
+
 async def test_unreadable_mailbox_fails(mailbox, monkeypatch):
     mailbox.write_text("damaged")
     with pytest.raises(ValueError, match="readpst failed"):
