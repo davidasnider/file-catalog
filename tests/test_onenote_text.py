@@ -71,6 +71,37 @@ async def test_reads_by_extension_when_mime_is_unknown(tmp_path):
     assert result["text"] == "Café"
 
 
+def deep_chain(note: bytes, depth: int = 2000) -> bytes:
+    """A section with one text, then a chain of nested lists deeper than the stack."""
+
+    size, first = 52, 1024
+
+    def body(head: int, target: tuple, following: tuple) -> bytes:
+        return (
+            bytes(16)
+            + struct.pack("<IQI", head, *target)
+            + struct.pack("<QI", *following)
+            + bytes(8)
+        )
+
+    object_head = 0xA4 | 16 << 10 | OBJECT << 27
+    data = body(object_head, (first + size * depth, len(note)), (first + size, size))
+    for i in range(1, depth):
+        target = (first + size * (i + 1), size) if i < depth - 1 else (0, 0)
+        data += body(0x10 | 16 << 10 | CHILD_LIST << 27, target, (LAST, 0))
+    data += note
+    header = bytes.fromhex("e4525c7b").ljust(172, b"\0") + struct.pack(
+        "<QI", first, size
+    )
+    return header.ljust(1024, b"\0") + data
+
+
+async def test_deep_damaged_list_keeps_text_found_before_it(tmp_path):
+    # A RecursionError loses only the damaged list, not the text read so far.
+    note = object_data((RICH_TEXT, "Café\0".encode("utf-16-le")))
+    assert await read(tmp_path, deep_chain(note)) == "Café"
+
+
 @pytest.mark.parametrize(
     ("data", "reason"),
     [

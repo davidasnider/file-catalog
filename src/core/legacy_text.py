@@ -209,10 +209,9 @@ def read_legacy_file(file_path: str) -> str:
             with open(file_path, "rb") as f:
                 if f.read(len(signature)) != signature:
                     return ""
-            # A Family Tree Maker file can be gigabytes; don't load one that is too big.
-            if (
-                reader is _read_family_tree
-                and os.path.getsize(file_path) > MAX_FAMILY_TREE_BYTES
+            # A Family Tree Maker file or backup can be gigabytes; don't load one that is too big.
+            if reader in (_read_family_tree, _read_family_tree_backup) and (
+                os.path.getsize(file_path) > MAX_FAMILY_TREE_BYTES
             ):
                 return ""
             return reader(Path(file_path).read_bytes())

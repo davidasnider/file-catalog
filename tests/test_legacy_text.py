@@ -142,6 +142,14 @@ def test_oversized_family_tree_is_not_read(tmp_path, monkeypatch):
     assert read_legacy_file(str(path)) == ""
 
 
+def test_oversized_family_tree_backup_is_not_read(tmp_path, monkeypatch):
+    # The backup is never loaded into memory when it exceeds the limit.
+    monkeypatch.setattr(legacy_text, "MAX_FAMILY_TREE_BYTES", 32)
+    path = tmp_path / "a.ftmb"
+    path.write_bytes(family_tree(backup=True))
+    assert read_legacy_file(str(path)) == ""
+
+
 def test_oversized_family_tree_member_is_not_read(monkeypatch):
     monkeypatch.setattr(legacy_text, "MAX_FAMILY_TREE_BYTES", 32)
     assert legacy_text._read_family_tree(family_tree()) == ""

@@ -105,5 +105,8 @@ def read_onenote(file_path: str) -> str:
     if not data.startswith(SECTION_SIGNATURE) or len(data) < 1024:
         return ""  # Damaged, or the index of a notebook, which holds no notes
     section = _Section(data)
-    section.read_nodes(section.number("Q", 172), section.number("I", 180))
+    try:
+        section.read_nodes(section.number("Q", 172), section.number("I", 180))
+    except (struct.error, RecursionError):
+        pass  # Keep the text found before a damaged list
     return "\n".join(filter(None, section.texts))
