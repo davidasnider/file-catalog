@@ -21,6 +21,7 @@ from src.core.file_text import (
     read_text_file,
 )
 from src.core.legacy_text import LEGACY_EXTENSIONS, read_legacy_file
+from src.core.outlook_mailbox import MAILBOX_EXTENSIONS, list_mailbox
 from src.core.plugin_registry import AnalyzerBase, register_analyzer
 from src.core.analyzer_names import TEXT_EXTRACTOR_NAME
 from src.core.office_text import (
@@ -256,6 +257,8 @@ class TextExtractorPlugin(AnalyzerBase):
                         return "\n\n".join(filter(None, texts))
 
                 extracted_text = await asyncio.to_thread(_parse_mbox)
+            elif file_path.lower().endswith(MAILBOX_EXTENSIONS):
+                extracted_text = await asyncio.to_thread(list_mailbox, file_path)
             elif mime_type == "application/vnd.ms-outlook" or (
                 # A damaged Outlook file is detected only as a generic OLE file.
                 mime_type == "application/x-ole-storage"
@@ -385,8 +388,10 @@ class TextExtractorPlugin(AnalyzerBase):
                         for part in msg.walk():
                             ctype = part.get_content_type()
                             if ctype == "text/plain":
-                                body = read_part_text(part)
-                                break
+                                # Some programs add a blank text to an HTML email.
+                                if text := read_part_text(part).strip():
+                                    body = text
+                                    break
                             elif ctype == "text/html" and not body:
                                 body = read_part_text(part)
                     else:

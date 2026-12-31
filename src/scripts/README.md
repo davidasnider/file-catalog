@@ -244,5 +244,19 @@ python -m src.scripts.find_locked_files --save
 It can't tell whether Outlook data files (`.pst`), OneNote, Microsoft Money, TurboTax or Acronis files have a password.
 For newer RAR archives (version 5), it notices only those that also hide their file names.
 
+## Split Outlook Mailboxes (`split_pst.py`)
+
+Writes each message of a `.pst` file to its own `.eml` file, so every email gets its own summary. The mailbox is only
+read. Junk mail and the Deleted Items folder are left out, and a message found in several mailboxes is written once. Needs `readpst`, which
+`make install` installs.
+
+```bash
+# The output folder must be new or empty. Keep it, because the catalog points to the files in it
+python -m src.scripts.split_pst /path/to/mailbox.pst --output /path/to/new/folder
+
+# Then catalog the messages
+python src/scanner.py /path/to/new/folder
+```
+
 ## General Usage Note
 All scripts should be run from the root of the project using the `python -m src.scripts.<script_name>` syntax to ensure that internal imports and the `PYTHONPATH` are handled correctly.

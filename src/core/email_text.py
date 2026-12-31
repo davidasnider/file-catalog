@@ -17,13 +17,17 @@ def read_part_text(part: Message) -> str:
 
 def read_header(msg: Message, name: str) -> str:
     """Return a header, decoding again the ones that the email package can't read."""
-    value = str(msg.get(name, ""))
+    try:
+        value = str(msg.get(name, ""))
+    except ValueError:  # An encoded name with a line break in it
+        value = "\ufffd"
     if "\ufffd" not in value:
         return value
     raw = next(str(v) for key, v in msg.raw_items() if key.lower() == name.lower())
     text = decode_text(raw.encode("utf-8", errors="surrogateescape"))
     text = re.sub(r"\r?\n(?=[ \t])", "", text)
-    return "".join(
+    value = "".join(
         chunk if isinstance(chunk, str) else decode_text(chunk, charset)
         for chunk, charset in decode_header(text)
     )
+    return re.sub(r"\s*[\r\n]\s*", " ", value)
