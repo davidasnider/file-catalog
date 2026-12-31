@@ -1,13 +1,14 @@
 import base64
 import email
+import sys
 
 import pytest
 
 from src.core.file_type import correct_mime_type
-from src.core.outlook_mailbox import DEFAULT_READ_TIMEOUT, read_timeout
+from src.core.outlook_mailbox import DEFAULT_READ_TIMEOUT, read_timeout, read_tmpdir
 from src.plugins.text_extractor import TextExtractorPlugin
 from src.scanner import has_ignored_extension
-from src.scripts.split_pst import file_name, split_mailboxes
+from src.scripts.split_pst import file_name, main, split_mailboxes
 
 PST_MIME = "application/vnd.ms-outlook"
 
@@ -47,7 +48,7 @@ def mailbox(tmp_path, monkeypatch):
 
 def test_each_message_becomes_one_file(mailbox, tmp_path):
     counts = split_mailboxes([mailbox, mailbox], tmp_path / "mail")
-    assert counts == {"written": 2, "duplicates": 4, "junk": 2}
+    assert counts == {"written": 2, "duplicates": 4, "junk": 2, "failed": 0}
     files = sorted((tmp_path / "mail").rglob("*.eml"))
     assert [str(file.relative_to(tmp_path / "mail")) for file in files] == [
         "01_a/Outlook/Inbox/2008-02-05_0001_ann_Lunch.eml",
@@ -70,6 +71,24 @@ def test_read_timeout_is_configurable(monkeypatch):
     assert read_timeout() == 120
 
 
+def test_read_tmpdir_is_configurable(monkeypatch, tmp_path):
+    monkeypatch.delenv("READPST_TMPDIR", raising=False)
+    assert read_tmpdir() is None
+    monkeypatch.setenv("READPST_TMPDIR", "")
+    assert read_tmpdir() is None  # empty falls back to the system temp dir
+    monkeypatch.setenv("READPST_TMPDIR", str(tmp_path))
+    assert read_tmpdir() == str(tmp_path)
+
+
+def test_a_damaged_mailbox_does_not_abort_the_run(mailbox, tmp_path):
+    damaged = tmp_path / "b.pst"
+    damaged.write_text("damaged")
+    counts = split_mailboxes([damaged, mailbox], tmp_path / "mail")
+    # The damaged mailbox is skipped and the intact one is still split.
+    assert counts == {"written": 2, "duplicates": 1, "junk": 1, "failed": 1}
+    assert sorted(f.name for f in (tmp_path / "mail").iterdir()) == ["02_a"]
+
+
 async def test_unreadable_mailbox_fails(mailbox, monkeypatch):
     mailbox.write_text("damaged")
     with pytest.raises(ValueError, match="readpst failed"):
@@ -77,6 +96,19 @@ async def test_unreadable_mailbox_fails(mailbox, monkeypatch):
     monkeypatch.setenv("PATH", "")
     with pytest.raises(RuntimeError, match="Install libpst"):
         await TextExtractorPlugin().analyze(str(mailbox), PST_MIME, {})
+
+
+def test_main_exits_nonzero_when_a_mailbox_fails(mailbox, tmp_path, monkeypatch):
+    damaged = tmp_path / "b.pst"
+    damaged.write_text("damaged")
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["split_pst", str(damaged), str(mailbox), "--output", str(tmp_path / "mail")],
+    )
+    with pytest.raises(SystemExit) as exit_info:
+        main()
+    assert exit_info.value.code == 1
 
 
 def test_email_that_looks_like_a_web_page_is_an_email():

@@ -18,13 +18,20 @@ def read_timeout() -> int:
     return int(os.environ.get("READPST_TIMEOUT", DEFAULT_READ_TIMEOUT))
 
 
+def read_tmpdir() -> str | None:
+    """Base folder for the extracted messages. Override with READPST_TMPDIR."""
+    # readpst copies the whole mailbox here, so a small /tmp can run out of space on
+    # a multi-GB .pst. Point this at a large disk; empty or unset uses the default.
+    return os.environ.get("READPST_TMPDIR") or None
+
+
 @contextmanager
 def open_mailbox(file_path: str) -> Iterator[dict[str, list[Path]]]:
     """Give the messages of each folder as .eml files, which are deleted afterwards."""
     program = shutil.which("readpst")
     if not program:
         raise RuntimeError("Install libpst (pst-utils on Debian) to read .pst files")
-    with TemporaryDirectory() as directory:
+    with TemporaryDirectory(dir=read_tmpdir()) as directory:
         # Mail only, with deleted items, one file per message, in one process
         options = ["-q", "-D", "-e", "-te", "-j", "0", "-o", directory]
         result = subprocess.run(

@@ -14,6 +14,7 @@ import email
 import email.policy
 import hashlib
 import logging
+import subprocess
 from pathlib import Path
 
 from src.core.email_text import read_header
@@ -50,26 +51,35 @@ def file_name(data: bytes, index: int) -> str:
 
 
 def split_mailboxes(files: list[Path], output: Path) -> dict[str, int]:
-    """Write each different message once, leaving out junk mail, and count them."""
-    counts = {"written": 0, "duplicates": 0, "junk": 0}
+    """Write each different message once, leaving out junk mail, and count them.
+
+    A mailbox that readpst cannot open is logged and skipped, so one damaged file does
+    not abort the run. The "failed" count reports how many mailboxes were skipped.
+    """
+    counts = {"written": 0, "duplicates": 0, "junk": 0, "failed": 0}
     seen = set()
     for number, file in enumerate(files, 1):
-        with open_mailbox(str(file)) as folders:
-            for name, paths in folders.items():
-                if any(part.lower() in JUNK_FOLDERS for part in Path(name).parts):
-                    counts["junk"] += len(paths)
-                    continue
-                folder = output / f"{number:02d}_{file.stem}" / name
-                for index, path in enumerate(paths, 1):
-                    data = path.read_bytes()
-                    key = message_key(email.message_from_bytes(data))
-                    if key in seen:
-                        counts["duplicates"] += 1
+        try:
+            with open_mailbox(str(file)) as folders:
+                for name, paths in folders.items():
+                    if any(part.lower() in JUNK_FOLDERS for part in Path(name).parts):
+                        counts["junk"] += len(paths)
                         continue
-                    seen.add(key)
-                    folder.mkdir(parents=True, exist_ok=True)
-                    (folder / file_name(data, index)).write_bytes(data)
-                    counts["written"] += 1
+                    folder = output / f"{number:02d}_{file.stem}" / name
+                    for index, path in enumerate(paths, 1):
+                        data = path.read_bytes()
+                        key = message_key(email.message_from_bytes(data))
+                        if key in seen:
+                            counts["duplicates"] += 1
+                            continue
+                        seen.add(key)
+                        folder.mkdir(parents=True, exist_ok=True)
+                        (folder / file_name(data, index)).write_bytes(data)
+                        counts["written"] += 1
+        except (ValueError, RuntimeError, subprocess.TimeoutExpired) as exc:
+            logger.error(f"Skipping mailbox {number} of {len(files)} ({file}): {exc}")
+            counts["failed"] += 1
+            continue
         logger.info(f"Mailbox {number} of {len(files)} is done: {counts}")
     return counts
 
@@ -94,7 +104,9 @@ def main():
         not args.output.is_dir() or any(args.output.iterdir())
     ):
         parser.error("--output must be a new or empty folder")
-    split_mailboxes(args.files, args.output)
+    counts = split_mailboxes(args.files, args.output)
+    if counts["failed"]:
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":
