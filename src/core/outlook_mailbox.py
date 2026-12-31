@@ -18,8 +18,8 @@ def open_mailbox(file_path: str) -> Iterator[dict[str, list[Path]]]:
     if not program:
         raise RuntimeError("Install libpst (pst-utils on Debian) to read .pst files")
     with TemporaryDirectory() as directory:
-        # Mail only, one file per message, in one process
-        options = ["-q", "-e", "-te", "-j", "0", "-o", directory]
+        # Mail only, with deleted items, one file per message, in one process
+        options = ["-q", "-D", "-e", "-te", "-j", "0", "-o", directory]
         result = subprocess.run(
             [program, *options, str(Path(file_path).absolute())],
             capture_output=True,

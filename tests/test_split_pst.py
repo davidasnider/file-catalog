@@ -33,6 +33,7 @@ def mailbox(tmp_path, monkeypatch):
     program.parent.mkdir()
     program.write_text(
         '#!/bin/sh\nfor last; do :; done\ngrep -q good "$last" || exit 1\n'
+        'case " $* " in *" -D "*) ;; *) exit 1;; esac\n'
         'while [ "$1" != -o ]; do shift; done\n'
         f'cp -R "{messages}/." "$2"\n'
     )

@@ -1,8 +1,9 @@
 """
 Split Outlook mailbox files (.pst) into one .eml file per message.
 
-The mailboxes are only read. Junk mail and the Deleted Items folder are left out. Scan the output folder afterwards to catalog the messages,
-and keep it, because the catalog points to the files in it.
+The mailboxes are only read. Junk mail is left out, but deleted items are kept. Scan the
+output folder afterwards to catalog the messages, and keep it, because the catalog points
+to the files in it.
 
 Usage:
     python -m src.scripts.split_pst /path/to/a.pst /path/to/b.pst --output /path/to/mail

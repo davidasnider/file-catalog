@@ -247,8 +247,8 @@ For newer RAR archives (version 5), it notices only those that also hide their f
 ## Split Outlook Mailboxes (`split_pst.py`)
 
 Writes each message of a `.pst` file to its own `.eml` file, so every email gets its own summary. The mailbox is only
-read. Junk mail and the Deleted Items folder are left out, and a message found in several mailboxes is written once. Needs `readpst`, which
-`make install` installs.
+read. Junk mail is left out, deleted items are kept, and a message found in several mailboxes is written once. Needs
+`readpst`, which `make install` installs.
 
 ```bash
 # The output folder must be new or empty. Keep it, because the catalog points to the files in it
