@@ -51,6 +51,12 @@ def temp_dir(tmp_path):
         ("app.min.js", True),
         ("report.pdf.py", True),
         ("archive.tar.gz.xml", True),
+        ("main.c.bak", True),
+        ("matrix.m.txt", True),
+        ("message.eml.js", True),
+        # Emails named after a subject with dots in it
+        ("Call at 10 a.m. today.eml", False),
+        ("Vitamin B.C. Order.EML", False),
         # Non-ignored extensions
         ("document.pdf", False),
         ("notes.txt", False),
