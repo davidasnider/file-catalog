@@ -72,6 +72,9 @@ python -m src.scripts.delete_duplicates "/path/to/directory"
 # Extract .mbox files into individual .eml files before scanning
 python -m src.scripts.extract_and_cleanup_mbox /path/to/mailboxes
 
+# Split Outlook .pst files into one .eml file per message, then scan that folder
+python -m src.scripts.split_pst /path/to/mailbox.pst --output /path/to/new/folder
+
 # Manually sync Full-Text Search index
 python -m src.scripts.sync_fts
 
@@ -129,6 +132,9 @@ python -m src.scripts.scan_text_failures "/path/to/directory"
   don't call `bytes.decode` with the declared charset directly.
 - **ACDSee Catalogs**: `src/core/dbase_text.py` reads file and folder names from the `.dbf` tables. Captions come from the
   `.fpt` files, which take the photo names from the tables beside them, so no caption is stored twice.
+- **Outlook Mailboxes**: `src/scripts/split_pst.py` writes each message of a `.pst` file to its own `.eml` file, in a
+  new folder. It keeps deleted items, but leaves out junk mail and copies of the same message. `TextExtractorPlugin`
+  stores only the folder names and message counts of the mailbox itself.
 - **Email Parsing**: The `EmailParserPlugin` handles `.eml` and `.mbox` files, but `.mbox` files
   must be extracted into `.eml` format first, as `.mbox` and `.xml` are ignored by the scanner by
   default. It extracts email attachments to a dedicated `[file]_attachments/` directory located

@@ -1,9 +1,9 @@
 # Installs what the app needs. `uv sync` covers only the Python packages.
 
 # Homebrew no longer has antiword. The app uses textutil, which macOS includes.
-BREW_PACKAGES := libmagic mdbtools sevenzip tesseract
-APT_PACKAGES := 7zip antiword libmagic1 mdbtools tesseract-ocr
-PROGRAMS := mdb-export tesseract
+BREW_PACKAGES := libmagic libpst mdbtools sevenzip tesseract
+APT_PACKAGES := 7zip antiword libmagic1 mdbtools pst-utils tesseract-ocr
+PROGRAMS := mdb-export readpst tesseract
 
 OS := $(shell uname -s)
 APT := $(wildcard /usr/bin/apt-get)

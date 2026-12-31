@@ -11,6 +11,7 @@ _WRONG_TYPES = {
     (".blf", "image/x-tga"): "application/octet-stream",  # Windows registry log
     (".dfm", "image/jxl"): "application/octet-stream",  # Delphi form
     (".doc", "application/msword"): "text/plain",  # Only if it holds text, see below
+    (".eml", "text/html"): "message/rfc822",
     (".fpt", "application/x-adobe-aco"): "application/x-fpt",
     (".fpt", "application/x-tex-tfm"): "application/x-fpt",
     (".iwa", "image/x-atari-degas"): "application/octet-stream",  # iWork document part
