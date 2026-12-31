@@ -1,16 +1,21 @@
+import struct
 from unittest.mock import AsyncMock
 
 import docx
 import openpyxl
 import pytest
+from PIL import Image
 
 from src.core.office_text import (
     DOCX_MIME,
+    WRITE_MIME,
     XLSX_MIME,
     clean_converted_markdown,
     sample_sheets,
 )
 from src.plugins.text_extractor import TextExtractorPlugin
+
+PPT_MIME = "application/vnd.ms-powerpoint"
 
 
 @pytest.fixture
@@ -111,3 +116,56 @@ def test_sample_sheets_gives_long_sheets_the_space_short_ones_leave():
     assert "Sheet: B\nshort\n" in sample
     assert sample.index("Sheet: A\naaa") < sample.index("Sheet: C\nccc")
     assert sample_sheets(text, 5000) == text
+
+
+def ppt_record(kind: int, body: bytes, instance: int = 0, container: bool = True):
+    options = instance << 4 | (15 if container else 0)
+    return struct.pack("<HHI", options, kind, len(body)) + body
+
+
+async def test_ppt_reads_slides_without_the_template(mocker):
+    def text(value: str) -> bytes:
+        return ppt_record(0x0FA0, value.encode("utf-16-le"), container=False)
+
+    stream = ppt_record(0x03F8, text("Template"))
+    stream += ppt_record(0x0FF0, text("Template list"), instance=1)
+    stream += ppt_record(
+        0x0FF0, text("Title\rSecond line") + text("Title\rSecond line")
+    )
+    stream += ppt_record(0x03EE, text("Click to edit Master title style"))
+    stream += ppt_record(0x03EE, ppt_record(0x0FA8, b"Caf\xe9", container=False))
+    ole = mocker.patch("olefile.OleFileIO").return_value.__enter__.return_value
+    ole.openstream.return_value.read.return_value = stream
+
+    result = await TextExtractorPlugin().analyze("a.ppt", PPT_MIME, {})
+    assert result["text"] == "Title\nSecond line\nCaf\xe9"
+
+
+@pytest.mark.parametrize("words", ["Pasted words", ""])
+async def test_docx_with_only_a_picture_is_read_with_ocr(
+    tmp_path, converter, mocker, words
+):
+    converter.return_value = ""
+    picture = tmp_path / "picture.png"
+    Image.new("RGB", (20, 20)).save(picture)
+    document = docx.Document()
+    document.add_picture(str(picture))
+    path = tmp_path / "file.docx"
+    document.save(path)
+    mocker.patch("pytesseract.image_to_string", return_value=words)
+
+    analysis = TextExtractorPlugin().analyze(str(path), DOCX_MIME, {})
+    if words:
+        assert (await analysis)["text"] == words
+    else:
+        with pytest.raises(ValueError, match="No text extracted"):
+            await analysis
+
+
+async def test_write_file_skips_pictures(tmp_path):
+    text = b"Caf\xe9\r\n\x08\0picture\r\nSecond line\r\n"
+    header = b"\x31\xbe".ljust(14, b"\0") + struct.pack("<I", 128 + len(text))
+    path = tmp_path / "a.wri"
+    path.write_bytes(header.ljust(128, b"\0") + text + b"formatting")
+    result = await TextExtractorPlugin().analyze(str(path), WRITE_MIME, {})
+    assert result["text"] == "Caf\xe9\nSecond line"

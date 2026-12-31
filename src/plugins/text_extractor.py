@@ -25,10 +25,14 @@ from src.core.plugin_registry import AnalyzerBase, register_analyzer
 from src.core.analyzer_names import TEXT_EXTRACTOR_NAME
 from src.core.office_text import (
     DOCX_MIME,
+    WRITE_MIME,
     XLSX_MIME,
     clean_converted_markdown,
     read_damaged_msg,
     read_docx,
+    read_docx_pictures,
+    read_ppt,
+    read_write,
     read_xlsx,
 )
 from src.core.image_file import load_image
@@ -153,7 +157,8 @@ class TextExtractorPlugin(AnalyzerBase):
                     return text
             except Exception as e:
                 logger.warning(f"MarkItDown failed for {file_path}: {e}")
-        return await asyncio.to_thread(read_docx, file_path)
+        text = await asyncio.to_thread(read_docx, file_path)
+        return text.strip() or await asyncio.to_thread(read_docx_pictures, file_path)
 
     async def analyze(
         self, file_path: str, mime_type: str, context: Dict[str, Any]
@@ -326,6 +331,11 @@ class TextExtractorPlugin(AnalyzerBase):
                                         full_text.append(shape.text)
                             return "\n".join(full_text)
                         else:
+                            try:
+                                if text := read_ppt(file_path):
+                                    return text
+                            except Exception as e:
+                                logger.warning(f"No slides read in {file_path}: {e}")
                             parser = createParser(file_path)
                             if parser:
                                 with parser:
@@ -428,6 +438,8 @@ class TextExtractorPlugin(AnalyzerBase):
                         f"WordPerfect raw extraction failed for {file_path}: {e}"
                     )
                     extracted_text = ""
+            elif mime_type == WRITE_MIME:
+                extracted_text = await asyncio.to_thread(read_write, file_path)
             elif file_path.lower().endswith(DATABASE_EXTENSIONS):
                 extracted_text = await asyncio.to_thread(read_database, file_path)
             elif file_path.lower().endswith(".epub"):

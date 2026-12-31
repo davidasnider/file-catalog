@@ -4,6 +4,7 @@ import io
 import logging
 import os
 import re
+import struct
 from itertools import islice
 
 from PIL import Image
@@ -14,6 +15,8 @@ PSD_SIGNATURE = b"8BPS"
 JPEG_SIGNATURE = b"\xff\xd8\xff"
 CANON_RAW_SIGNATURE = b"HEAPCCDR"  # Starts at byte 6
 PICT_VERSION_2 = b"\x00\x11\x02\xff"  # Starts at byte 522, after an empty header
+EMF_SIGNATURE = b" EMF"  # Starts at byte 40
+EMF_BITMAP = 81  # The record that draws a bitmap
 SVG_SIDE = 1024
 # The other readers hold the whole file in memory
 MAX_BYTES = 256 * 1024 * 1024
@@ -54,6 +57,8 @@ def _load_other(path: str) -> Image.Image | None:
             return _decode_frame(data)
         except Exception:
             return _largest_embedded_jpeg(data)
+    if data[40:44] == EMF_SIGNATURE:
+        return _largest_emf_bitmap(data)
     if data[6:14] == CANON_RAW_SIGNATURE:
         return _largest_embedded_jpeg(data)
     return None
@@ -100,4 +105,34 @@ def _largest_embedded_jpeg(data: bytes) -> Image.Image | None:
                 largest = image.copy()
         except Exception:  # noqa: BLE001
             continue  # Not a picture, or an incomplete one
+    return largest
+
+
+def _largest_emf_bitmap(data: bytes) -> Image.Image | None:
+    """Return the biggest bitmap in a Windows metafile, such as a pasted screenshot."""
+    largest = None
+    at = 0
+    while at + 8 <= len(data):
+        kind, size = struct.unpack_from("<II", data, at)
+        if size < 8:
+            break
+        if kind == EMF_BITMAP and at + 64 <= len(data):
+            header, header_size, bits, bits_size = struct.unpack_from(
+                "<4I", data, at + 48
+            )
+            info = data[at + header : at + header + header_size]
+            pixels = data[at + bits : at + bits + bits_size]
+            start = 14 + len(info)
+            file_header = struct.pack("<2sIII", b"BM", start + len(pixels), 0, start)
+            try:
+                with Image.open(io.BytesIO(file_header + info + pixels)) as image:
+                    if (
+                        not largest
+                        or image.width * image.height > largest.width * largest.height
+                    ):
+                        image.load()
+                        largest = image.copy()
+            except Exception as e:
+                logger.warning(f"Skipping a bitmap in a metafile: {e}")
+        at += size
     return largest

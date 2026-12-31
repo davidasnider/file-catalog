@@ -1,9 +1,30 @@
-"""Text extraction for Word, Excel and Outlook files."""
+"""Text extraction for Word, Excel, PowerPoint, Outlook and Write files."""
 
+import logging
 import re
+import struct
+import tempfile
+import zipfile
+from pathlib import Path
+
+import pytesseract
+
+from src.core.image_file import load_image
+
+logger = logging.getLogger(__name__)
 
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 XLSX_MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+WRITE_MIME = "application/x-mswrite"
+
+# Record types in old PowerPoint files
+PPT_TEXT = {0x0FA0: "utf-16-le", 0x0FA8: "cp1252"}
+PPT_MASTER, PPT_SLIDE_LIST = 0x03F8, 0x0FF0
+PPT_PROMPT = "Click to edit Master"
+
+WRITE_HEADER = 128
+PICTURE_TIMEOUT = 120
+CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0e-\x1f]")
 
 
 def read_docx(file_path: str) -> str:
@@ -25,6 +46,66 @@ def read_docx(file_path: str) -> str:
         return "\n".join(parts)
 
     return read_blocks(docx.Document(file_path))
+
+
+def read_docx_pictures(file_path: str) -> str:
+    """Read the words in a .docx file's pictures with OCR, for files without other text."""
+    texts = []
+    with zipfile.ZipFile(file_path) as archive, tempfile.TemporaryDirectory() as folder:
+        for name in archive.namelist():
+            if not name.startswith("word/media/"):
+                continue
+            picture = Path(folder, "picture").with_suffix(Path(name).suffix)
+            picture.write_bytes(archive.read(name))
+            try:
+                image = load_image(str(picture))
+                texts.append(
+                    pytesseract.image_to_string(image, timeout=PICTURE_TIMEOUT).strip()
+                )
+            except pytesseract.TesseractNotFoundError:
+                raise  # Fail the task, so it is tried again once Tesseract is installed
+            except Exception as e:
+                logger.warning(f"Could not read {name} in {file_path}: {e}")
+    return "\n\n".join(filter(None, texts))
+
+
+def read_ppt(file_path: str) -> str:
+    """Read the slide text of an old PowerPoint file, without the template's prompts."""
+    import olefile
+
+    with olefile.OleFileIO(file_path) as ole:
+        data = ole.openstream("PowerPoint Document").read()
+
+    # Files keep older versions of a slide, so list each text once.
+    texts: dict[str, None] = {}
+
+    def read_records(at: int, end: int) -> None:
+        while at + 8 <= end:
+            options, kind, size = struct.unpack_from("<HHI", data, at)
+            at += 8
+            if codec := PPT_TEXT.get(kind):
+                text = data[at : at + size].decode(codec, errors="replace")
+                if not text.startswith(PPT_PROMPT):
+                    texts.setdefault(re.sub(r"[\r\x0b]", "\n", text).strip())
+            elif options & 15 == 15 and kind != PPT_MASTER:
+                # The list numbered 1 holds the template's text, not the slides'.
+                if kind != PPT_SLIDE_LIST or options >> 4 != 1:
+                    read_records(at, min(end, at + size))
+            at += size
+
+    read_records(0, len(data))
+    return "\n".join(filter(None, texts))
+
+
+def read_write(file_path: str) -> str:
+    """Read a Windows Write file, without the paragraphs that hold pictures."""
+    data = Path(file_path).read_bytes()
+    if len(data) < WRITE_HEADER:
+        return ""
+    end = struct.unpack_from("<I", data, 14)[0]
+    text = data[WRITE_HEADER:end].decode("cp1252", errors="replace")
+    lines = [line for line in text.split("\r\n") if not CONTROL_CHARACTERS.search(line)]
+    return "\n".join(lines).replace("\f", "\n")
 
 
 def read_xlsx(file_path: str) -> str:
