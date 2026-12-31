@@ -24,6 +24,10 @@ PPT_PROMPT = "Click to edit Master"
 
 WRITE_HEADER = 128
 PICTURE_TIMEOUT = 120
+# A picture-only .docx can hold hundreds of images; cap the OCR work so one task
+# cannot keep a worker busy for hours.
+MAX_PICTURES = 50
+MAX_PICTURE_BYTES = 20_000_000
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x08\x0e-\x1f]")
 
 
@@ -52,9 +56,17 @@ def read_docx_pictures(file_path: str) -> str:
     """Read the words in a .docx file's pictures with OCR, for files without other text."""
     texts = []
     with zipfile.ZipFile(file_path) as archive, tempfile.TemporaryDirectory() as folder:
+        read = 0
         for name in archive.namelist():
             if not name.startswith("word/media/"):
                 continue
+            # Skip oversized entries, so a crafted zip cannot inflate too much in memory.
+            if archive.getinfo(name).file_size > MAX_PICTURE_BYTES:
+                continue
+            if read >= MAX_PICTURES:
+                break
+            # Count every attempt: a failed or slow OCR still costs up to the timeout.
+            read += 1
             picture = Path(folder, "picture").with_suffix(Path(name).suffix)
             picture.write_bytes(archive.read(name))
             try:
