@@ -106,9 +106,9 @@ async def test_xlsx_reads_every_sheet(save_workbook):
     assert result["text"] == f"Sheet: First\n{rows}\n\nSheet: Last\n{rows}"
 
 
-async def test_xlsx_without_values_has_no_text(save_workbook):
+async def test_xlsx_with_unsaved_results_is_a_failure(save_workbook):
     with pytest.raises(ValueError, match="No text extracted"):
-        await TextExtractorPlugin().analyze(save_workbook([]), XLSX_MIME, {})
+        await TextExtractorPlugin().analyze(save_workbook([["=1+1"]]), XLSX_MIME, {})
 
 
 def test_sample_sheets_gives_long_sheets_the_space_short_ones_leave():

@@ -1,8 +1,14 @@
 """Tests for find_unread_reason in src/core/unread_text.py."""
 
+import io
 import logging
+import struct
+import zipfile
+
+import pytest
 
 from src.core.file_lock import NEEDS_PASSWORD, SUSPECTED
+from src.core.office_text import XLSX_MIME
 from src.core.unread_text import find_unread_reason
 
 
@@ -122,3 +128,41 @@ def test_lock_check_failure_is_swallowed(tmp_path, monkeypatch, caplog):
         reason = find_unread_reason(str(path), "application/octet-stream")
     assert reason is None
     assert "Could not check" in caplog.text
+
+
+def old_word(text: bytes, version: int = 45) -> bytes:
+    """A Word 2 file, which gives the start and end of its text at byte 24."""
+    head = struct.pack("<HH", 0xA5DB, version).ljust(24, b"\0")
+    return head + struct.pack("<II", 32, 32 + len(text)) + text
+
+
+def workbook(cell: str = "", extra: str = "") -> bytes:
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w") as archive:
+        sheet = f'<worksheet><row><c r="A1">{cell}</c></row></worksheet>'
+        archive.writestr("xl/worksheets/sheet1.xml", sheet)
+        if extra:
+            archive.writestr(extra, "data")
+    return file.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("name", "mime_type", "data", "is_empty"),
+    [
+        ("a.onetoc2", "application/onenote", b"index", True),
+        ("a.one", "application/onenote", b"notes", False),
+        ("a.gid", "application/x-winhelp", b"index", True),
+        ("a.doc", "application/msword", old_word(b"\r\n"), True),
+        ("a.doc", "application/msword", old_word(b"\1\r"), False),  # A picture
+        ("a.doc", "application/msword", old_word(b"\r", 193), False),
+        ("a.doc", "application/msword", b"cut", False),
+        ("a.xlsx", XLSX_MIME, workbook(), True),
+        ("a.xlsx", XLSX_MIME, workbook("<f>1+1</f>"), False),
+        ("a.xlsx", XLSX_MIME, workbook(extra="xl/media/image1.png"), False),
+        ("a.xlsx", XLSX_MIME, workbook()[:50], False),
+    ],
+)
+def test_empty_documents_have_no_reason(tmp_path, name, mime_type, data, is_empty):
+    path = tmp_path / name
+    path.write_bytes(data)
+    assert (find_unread_reason(str(path), mime_type) is None) is is_empty

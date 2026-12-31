@@ -99,3 +99,39 @@ async def test_ocr_total_budget_stops_ocr_on_long_scans(scanned_pdf, mocker):
     result = await TextExtractorPlugin().analyze(scanned_pdf, "application/pdf", {})
     assert result["text"] == "Page one"
     assert ocr.call_count == 1
+
+
+def ocr_data(*words: tuple[str, int]) -> dict:
+    return {"text": [word for word, _ in words], "conf": [conf for _, conf in words]}
+
+
+@pytest.mark.parametrize("damaged", [False, True])
+async def test_pdf_with_only_pictures_has_nothing_to_read(tmp_path, mocker, damaged):
+    path = tmp_path / "photo.pdf"
+    Image.linear_gradient("L").save(path)
+    mocker.patch("pytesseract.image_to_string", return_value="")
+    noise = ocr_data(*[("noise", 20)] * 9, ("", -1), ("I", 95))
+    data = mocker.patch("pytesseract.image_to_data", return_value=noise)
+    if damaged:
+        data.side_effect = RuntimeError("timeout")
+        with pytest.raises(ValueError, match="No text extracted"):
+            await TextExtractorPlugin().analyze(str(path), "application/pdf", {})
+    else:
+        result = await TextExtractorPlugin().analyze(str(path), "application/pdf", {})
+        assert result["text"] == ""
+
+
+async def test_page_without_words_is_turned(tmp_path, mocker):
+    path = tmp_path / "sideways.pdf"
+    Image.linear_gradient("L").save(path)
+    clear = ocr_data(*[("harbor", 95)] * 5)
+    mocker.patch("pytesseract.image_to_data", side_effect=[ocr_data(), clear])
+    mocker.patch("pytesseract.image_to_string", side_effect=["", "harbor text"])
+    result = await TextExtractorPlugin().analyze(str(path), "application/pdf", {})
+    assert result["text"] == "harbor text"
+
+
+async def test_page_that_is_drawn_empty_is_a_failure(scanned_pdf, mocker):
+    mocker.patch("pytesseract.image_to_string", return_value="")
+    with pytest.raises(ValueError, match="No text extracted"):
+        await TextExtractorPlugin().analyze(scanned_pdf, "application/pdf", {})

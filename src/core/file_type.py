@@ -20,6 +20,7 @@ _WRONG_TYPES = {
     (".pe3", "image/x-ulead-pe3"): "application/octet-stream",
     (".png", "image/png"): "text/plain",  # Only if it holds text, see below
     (".pst", "application/vnd.ms-outlook"): "application/vnd.ms-outlook-pst",
+    (".pub", "application/x-mspublisher"): "text/plain",  # A public key, if text
     (".regtrans-ms", "image/x-tga"): "application/octet-stream",  # Windows registry log
     (".txt", "application/vnd.hp-hpgl"): "text/plain",
     (".txt", "application/x-appleworks3"): "text/plain",

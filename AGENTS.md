@@ -229,6 +229,8 @@ python -m src.scripts.scan_text_failures "/path/to/directory"
 - **Files With Nothing to Read:** When a file gives no text, `find_unread_reason` in `src/core/unread_text.py` decides
   what that means. Document formats and locked files fail, so they stay visible and are tried again. Anything else is
   a success with empty text. Add a new document format there, even if no reader for it exists yet.
+  A document that is complete but empty also succeeds: a blank Word file or workbook, a program's index file, or a PDF
+  whose pages were all drawn and hold no words. A page without words is also tried sideways and upside down.
 - **Plugin Architecture:** To add a new analyzer, create a new file in `src/plugins/` with a class that inherits
   from `AnalyzerBase` and is decorated with `@register_analyzer(name=..., depends_on=[...], version=...)`.
   `load_plugins` imports every file in that directory, but only decorated classes are registered. The
