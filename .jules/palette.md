@@ -134,3 +134,14 @@ unchanged; only display changed. No tests asserted the old output.
 (find_locked_files.py prints only counts, looks fine; check extract_and_cleanup_*
 summaries), or Streamlit destructive-button confirmations. The dashboard pages are
 already well polished.
+
+## 2026-12-31 - --clean now says what it destroys
+**Learning:** `scanner.py --clean` drops every table (SQLModel.metadata.drop_all) but only printed
+"Cleaning database...", so a user could lose months of LLM analysis without understanding it. It now
+warns "All documents and analysis results will be deleted." at run time, and `--help` says
+"Delete all documents and analysis results from the database before scanning." No test asserted the old strings.
+Note: plain `uv run ruff check src/scanner.py` reports 32 pre-existing style findings on main
+(no [tool.ruff] config in the repo); use `pre-commit run --files ...` to judge a change, which passes.
+**Action:** No confirmation prompt was added to --clean because scripts and cron call the scanner
+non-interactively; keep it warning-only. Remaining open ideas: raw-value formatting in CLI output,
+or Streamlit destructive confirmations (the dashboard currently has no destructive buttons).
