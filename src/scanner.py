@@ -739,7 +739,10 @@ async def run_scanner(
 
     if clean:
         console = Console()
-        console.print("[yellow]Cleaning database...[/yellow]")
+        console.print(
+            "[yellow]Cleaning database...[/yellow]\n"
+            "[yellow]All documents and analysis results will be deleted.[/yellow]"
+        )
         from src.db.engine import engine
         from sqlmodel import SQLModel
 
@@ -1608,7 +1611,9 @@ def main():
     parser.add_argument(
         "--clean",
         action="store_true",
-        help="Clean the database before scanning.",
+        help=(
+            "Delete all documents and analysis results from the database before scanning."
+        ),
     )
     parser.add_argument(
         "--limit",
