@@ -4,6 +4,7 @@ import email
 import pytest
 
 from src.core.file_type import correct_mime_type
+from src.core.outlook_mailbox import DEFAULT_READ_TIMEOUT, read_timeout
 from src.plugins.text_extractor import TextExtractorPlugin
 from src.scanner import has_ignored_extension
 from src.scripts.split_pst import file_name, split_mailboxes
@@ -60,6 +61,13 @@ def test_each_message_becomes_one_file(mailbox, tmp_path):
 async def test_mailbox_text_lists_its_folders(mailbox, mime_type):
     result = await TextExtractorPlugin().analyze(str(mailbox), mime_type, {})
     assert "Outlook/Inbox: 3 messages" in result["text"]
+
+
+def test_read_timeout_is_configurable(monkeypatch):
+    monkeypatch.delenv("READPST_TIMEOUT", raising=False)
+    assert read_timeout() == DEFAULT_READ_TIMEOUT
+    monkeypatch.setenv("READPST_TIMEOUT", "120")
+    assert read_timeout() == 120
 
 
 async def test_unreadable_mailbox_fails(mailbox, monkeypatch):

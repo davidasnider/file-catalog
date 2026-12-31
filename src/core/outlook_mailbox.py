@@ -1,5 +1,6 @@
 """Open Outlook mailbox files (.pst) with readpst."""
 
+import os
 import shutil
 import subprocess
 from collections.abc import Iterator
@@ -8,7 +9,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 MAILBOX_EXTENSIONS = (".pst",)
-READ_TIMEOUT = 600
+# Extracting a multi-GB .pst file can take much longer than ten minutes.
+DEFAULT_READ_TIMEOUT = 3600
+
+
+def read_timeout() -> int:
+    """Seconds that readpst may run. Override with the READPST_TIMEOUT setting."""
+    return int(os.environ.get("READPST_TIMEOUT", DEFAULT_READ_TIMEOUT))
 
 
 @contextmanager
@@ -23,7 +30,7 @@ def open_mailbox(file_path: str) -> Iterator[dict[str, list[Path]]]:
         result = subprocess.run(
             [program, *options, str(Path(file_path).absolute())],
             capture_output=True,
-            timeout=READ_TIMEOUT,
+            timeout=read_timeout(),
         )
         if result.returncode:
             error = result.stderr.decode("utf-8", errors="replace").strip()
