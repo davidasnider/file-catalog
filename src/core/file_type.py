@@ -11,7 +11,6 @@ _WRONG_TYPES = {
     (".blf", "image/x-tga"): "application/octet-stream",  # Windows registry log
     (".dfm", "image/jxl"): "application/octet-stream",  # Delphi form
     (".doc", "application/msword"): "text/plain",  # Only if it holds text, see below
-    (".eml", "text/html"): "message/rfc822",
     (".fpt", "application/x-adobe-aco"): "application/x-fpt",
     (".fpt", "application/x-tex-tfm"): "application/x-fpt",
     (".iwa", "image/x-atari-degas"): "application/octet-stream",  # iWork document part
@@ -33,7 +32,14 @@ _WRONG_TYPES = {
 def correct_mime_type(file_path: str, mime_type: str) -> str:
     """Replace a type that is known to be wrong for the file's extension."""
     extension = os.path.splitext(file_path)[1].lower()
-    corrected = _WRONG_TYPES.get((extension, mime_type.lower()))
+    mime_type_lower = mime_type.lower()
+    # libmagic can take an email for the web page or code in its text.
+    if extension == ".eml" and (
+        mime_type_lower.startswith("text/")
+        or mime_type_lower == "application/javascript"
+    ):
+        return "message/rfc822"
+    corrected = _WRONG_TYPES.get((extension, mime_type_lower))
     if corrected == "text/plain":
         try:
             with open(file_path, "rb") as f:

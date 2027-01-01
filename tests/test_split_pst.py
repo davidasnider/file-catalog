@@ -124,8 +124,17 @@ def test_main_exits_nonzero_when_a_mailbox_fails(mailbox, tmp_path, monkeypatch)
     assert exit_info.value.code == 1
 
 
-def test_email_that_looks_like_a_web_page_is_an_email():
-    assert correct_mime_type("a.eml", "text/html") == "message/rfc822"
+@pytest.mark.parametrize(
+    "mime_type",
+    ["text/html", "text/javascript", "application/javascript", "text/x-c"],
+)
+def test_email_that_looks_like_a_web_page_or_code_is_an_email(mime_type):
+    assert correct_mime_type("a.EML", mime_type) == "message/rfc822"
+    assert correct_mime_type("a.html", mime_type) == mime_type
+
+
+def test_empty_email_file_keeps_its_type():
+    assert correct_mime_type("a.eml", "inode/x-empty") == "inode/x-empty"
 
 
 def test_scanner_accepts_a_name_with_dots():

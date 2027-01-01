@@ -91,8 +91,14 @@ IGNORED_MIME_TYPES = {
 
 
 def has_ignored_extension(filename: str) -> bool:
-    """Return True when any suffix in the filename should be ignored."""
+    """Return True when any suffix in the filename should be ignored.
+
+    Emails are never ignored: they are often named after their subject, so a dot in it,
+    such as "10 a.m. call.eml", isn't an extension.
+    """
     suffixes = Path(filename).suffixes
+    if suffixes and suffixes[-1].lower() == ".eml":
+        return False
     return any(suffix.lower() in IGNORED_EXTENSIONS for suffix in suffixes)
 
 
