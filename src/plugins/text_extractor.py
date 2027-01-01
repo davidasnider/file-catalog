@@ -37,6 +37,7 @@ from src.core.office_text import (
     read_xlsx,
 )
 from src.core.image_file import load_image
+from src.core.onenote_text import ONENOTE_MIME, read_onenote
 from src.core.unread_text import find_unread_reason
 from src.llm.factory import get_document_provider
 
@@ -455,6 +456,8 @@ class TextExtractorPlugin(AnalyzerBase):
                 extracted_text = await asyncio.to_thread(read_text_file, file_path)
             elif file_path.lower().endswith(LEGACY_EXTENSIONS):
                 extracted_text = await asyncio.to_thread(read_legacy_file, file_path)
+            elif mime_type == ONENOTE_MIME or file_path.lower().endswith(".one"):
+                extracted_text = await asyncio.to_thread(read_onenote, file_path)
             else:
                 # The check below decides whether this is a failure.
                 logger.debug(

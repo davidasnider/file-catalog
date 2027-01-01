@@ -1,11 +1,14 @@
+import io
 import struct
+import zipfile
 import zlib
 
 import pytest
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms
 from cryptography.hazmat.primitives.ciphers.modes import ECB
 
-from src.core.legacy_text import ITUNES_KEY
+from src.core import legacy_text
+from src.core.legacy_text import ITUNES_KEY, read_legacy_file
 from src.plugins.text_extractor import TextExtractorPlugin
 
 
@@ -60,6 +63,21 @@ def movie_catalog() -> bytes:
     return b" AMC_3.5 Ant Movie Catalog".ljust(65, b"\0") + bytes(7) + strings
 
 
+def family_tree(backup: bool = False) -> bytes:
+    texts = (b"Ann /Caf\xe9/", b"ADDR", b"Ann /Caf\xe9/", b"/Salem, Ohio|//", b"a\1 b")
+    records = b"".join(
+        struct.pack("<HHHHH", 8, len(text) + 11, 0, 1, 0) + text + b"\0"
+        for text in texts
+    )
+    data = b"\x04\0\x03\0" + bytes(60) + records
+    if not backup:
+        return data
+    file = io.BytesIO()
+    with zipfile.ZipFile(file, "w") as archive:
+        archive.writestr("tree.FTM", data)
+    return file.getvalue()
+
+
 @pytest.mark.parametrize(
     ("name", "data", "expected"),
     [
@@ -70,6 +88,8 @@ def movie_catalog() -> bytes:
         ("a.~kex", keyboard_macros(), "Hello\nDear Sir"),
         ("a.001", eudora_index(), "09:15 AM 1/2/2003 Ann Lunch"),
         ("a.bak", movie_catalog(), "Matrix, The\n1999 film\nBMX race"),
+        ("a.ftm", family_tree(), "Ann Café\nSalem, Ohio"),
+        ("a.ftmb", family_tree(backup=True), "Ann Café\nSalem, Ohio"),
     ],
 )
 async def test_reads_format(tmp_path, name, data, expected):
@@ -112,3 +132,24 @@ async def test_damaged_file_still_fails(tmp_path, name, data):
     path.write_bytes(data)
     with pytest.raises(ValueError, match="No text extracted"):
         await TextExtractorPlugin().analyze(str(path), "application/octet-stream", {})
+
+
+def test_oversized_family_tree_is_not_read(tmp_path, monkeypatch):
+    # The file is never loaded into memory when it exceeds the limit.
+    monkeypatch.setattr(legacy_text, "MAX_FAMILY_TREE_BYTES", 32)
+    path = tmp_path / "a.ftm"
+    path.write_bytes(family_tree())
+    assert read_legacy_file(str(path)) == ""
+
+
+def test_oversized_family_tree_backup_is_not_read(tmp_path, monkeypatch):
+    # The backup is never loaded into memory when it exceeds the limit.
+    monkeypatch.setattr(legacy_text, "MAX_FAMILY_TREE_BYTES", 32)
+    path = tmp_path / "a.ftmb"
+    path.write_bytes(family_tree(backup=True))
+    assert read_legacy_file(str(path)) == ""
+
+
+def test_oversized_family_tree_member_is_not_read(monkeypatch):
+    monkeypatch.setattr(legacy_text, "MAX_FAMILY_TREE_BYTES", 32)
+    assert legacy_text._read_family_tree(family_tree()) == ""

@@ -127,6 +127,9 @@ python -m src.scripts.scan_text_failures "/path/to/directory"
   (`.mbf`) with 7-Zip. It chooses the reader by signature, because `.mbf` files are typed as cabinet archives. It never
   tries a password: it reads a locked Access file if `mdb-export` can, and refuses a locked Money file. A missing program
   fails the task, so it can be retried.
+- **OneNote and Family Trees**: `src/core/onenote_text.py` reads `.one` sections and returns each text once, including
+  text from older versions of a page. `legacy_text.py` reads names and places from Family Tree Maker files, but not
+  dates or who is related to whom.
 - **Text Decoding**: Decode text files, web pages and emails with `decode_text` in `src/core/file_text.py`, or
   `read_part_text` and `read_header` in `src/core/email_text.py`. Many old files declare no charset or a wrong one, so
   don't call `bytes.decode` with the declared charset directly.
