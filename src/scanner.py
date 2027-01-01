@@ -143,6 +143,7 @@ def create_log_handler() -> RotatingFileHandler:
 
 
 def setup_logging(debug: bool = False):
+    """Log to LOG_FILE with the format from config, at DEBUG level if debug, else INFO."""
     level = logging.DEBUG if debug else logging.INFO
     # Set logger levels for src packages
     logging.getLogger("src").setLevel(level)
