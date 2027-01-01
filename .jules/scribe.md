@@ -41,3 +41,9 @@ its caching behavior but the method had none; `clear_cache` right below it alrea
 Remaining no-docstring public functions from the AST scan include `src/scanner.py:setup_logging`,
 `src/db/fts.py:get_fts_semaphore`, `src/core/gpu_idle.py:before_call/guarded_generate`, and many
 plugin `should_run`/`analyze` methods — pick at most one per run.
+
+## 2026-12-31 - Docstring for scanner.py setup_logging
+**Learning:** Added the missing docstring to `setup_logging` in src/scanner.py. Remaining
+no-docstring public functions: `src/db/fts.py:get_fts_semaphore`, `src/core/gpu_idle.py`
+before_call/guarded_generate, and plugin `should_run`/`analyze` methods. Also note the doc
+style in scanner.py is one-line and names config/LOG_FILE explicitly — match that.
