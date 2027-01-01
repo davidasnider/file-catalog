@@ -1,5 +1,6 @@
 import logging
 import asyncio
+import re
 import shutil
 import threading
 import time
@@ -113,12 +114,42 @@ async def _read_doc(file_path: str) -> str:
     return ""
 
 
-def _ocr_page(page) -> str:
-    """OCR a single PDF page; returns "" if rendering or Tesseract fails."""
+# Tesseract finds "words" in photos too, but isn't confident about them.
+_MIN_TURNED_WORDS = 5
+_MIN_WORD_CONFIDENCE = 70
+
+
+def _count_clear_words(image) -> int:
+    """Count the words of three letters or more that Tesseract is confident about."""
+    data = pytesseract.image_to_data(
+        image, timeout=_OCR_PAGE_TIMEOUT, output_type=pytesseract.Output.DICT
+    )
+    return sum(
+        float(confidence) >= _MIN_WORD_CONFIDENCE
+        and re.search(r"[^\W\d_]{3}", word) is not None
+        for word, confidence in zip(data["text"], data["conf"])
+    )
+
+
+def _ocr_page(page) -> str | None:
+    """OCR a single PDF page; returns None if rendering or Tesseract fails."""
     try:
         with _PDF_RENDER_LOCK:
             image = page.to_image(resolution=200).original
-        return pytesseract.image_to_string(image, timeout=_OCR_PAGE_TIMEOUT).strip()
+        text = pytesseract.image_to_string(image, timeout=_OCR_PAGE_TIMEOUT).strip()
+        if text:
+            return text
+        low, high = image.convert("L").getextrema()
+        if low == high:
+            # A page that has content but is drawn empty is damaged, not blank.
+            return None if page.objects else ""
+        for angle in (90, 270, 180):
+            turned = image.rotate(angle, expand=True)
+            if _count_clear_words(turned) >= _MIN_TURNED_WORDS:
+                return pytesseract.image_to_string(
+                    turned, timeout=_OCR_PAGE_TIMEOUT
+                ).strip()
+        return ""
     except pytesseract.TesseractNotFoundError:
         raise  # Fail the task, so it is tried again once Tesseract is installed
     except (
@@ -127,7 +158,7 @@ def _ocr_page(page) -> str:
         OSError,
     ) as e:  # Render error, timeout, or Tesseract failure
         logger.warning(f"OCR failed on page {page.page_number}: {e}")
-        return ""
+        return None
 
 
 @register_analyzer(name=TEXT_EXTRACTOR_NAME, depends_on=[], version="1.10")
@@ -169,6 +200,7 @@ class TextExtractorPlugin(AnalyzerBase):
         logger.info(f"Extracting text for {file_path}")
 
         extracted_text = ""
+        nothing_to_read = False
 
         try:
             if mime_type == "text/plain":
@@ -182,6 +214,7 @@ class TextExtractorPlugin(AnalyzerBase):
                         pages_text = []
                         ocr_deadline = None  # Set when the first page needs OCR.
                         budget_exhausted_logged = False
+                        all_pages_read = bool(pdf.pages)
                         for page in pdf.pages:
                             try:
                                 text = page.extract_text()
@@ -195,8 +228,10 @@ class TextExtractorPlugin(AnalyzerBase):
                                         )
                                     if time.monotonic() < ocr_deadline:
                                         text = _ocr_page(page)
+                                        all_pages_read &= text is not None
                                     elif not budget_exhausted_logged:
                                         budget_exhausted_logged = True
+                                        all_pages_read = False
                                         logger.warning(
                                             f"OCR time budget of "
                                             f"{_OCR_TOTAL_BUDGET_SECONDS}s exhausted "
@@ -208,9 +243,10 @@ class TextExtractorPlugin(AnalyzerBase):
                             finally:
                                 # Release the page so memory doesn't grow on long scans.
                                 page.close()
-                        return "\n\n".join(pages_text)
+                        return "\n\n".join(pages_text), all_pages_read
 
-                extracted_text = await asyncio.to_thread(_parse_pdf)
+                # Without text, a PDF whose pages were all read holds only pictures.
+                extracted_text, nothing_to_read = await asyncio.to_thread(_parse_pdf)
             elif mime_type == DOCX_MIME:
                 extracted_text = await self._extract_docx(file_path)
             elif mime_type == XLSX_MIME:
@@ -278,7 +314,6 @@ class TextExtractorPlugin(AnalyzerBase):
 
                 extracted_text = await asyncio.to_thread(_parse_msg)
             elif mime_type == "chemical/x-cdx":
-                import re
 
                 def _read_cdx():
                     with open(file_path, "rb") as f:
@@ -420,8 +455,6 @@ class TextExtractorPlugin(AnalyzerBase):
                     logger.error(f"Email parsing failed for {file_path}: {e}")
                     extracted_text = ""
             elif mime_type == "application/vnd.wordperfect":
-                import re
-
                 try:
                     # Legacy WordPerfect files are complex; without wpd2text,
                     # we perform a robust string extraction as a fallback.
@@ -467,7 +500,11 @@ class TextExtractorPlugin(AnalyzerBase):
             extracted_content = extracted_text.strip()
             is_extracted = bool(extracted_content)
 
-            if not is_extracted and mime_type not in SUPPORTED_IMAGE_TYPES:
+            if (
+                not is_extracted
+                and not nothing_to_read
+                and mime_type not in SUPPORTED_IMAGE_TYPES
+            ):
                 unread = await asyncio.to_thread(
                     find_unread_reason, file_path, mime_type
                 )
