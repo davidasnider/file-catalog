@@ -273,7 +273,7 @@ def _build_threads(
     thread_counter = 0
 
     # ID-based threads
-    for root_id, msgs in thread_groups.items():
+    for msgs in thread_groups.values():
         if len(msgs) >= 2:
             thread_counter += 1
             # Sort by date

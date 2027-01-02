@@ -16,3 +16,10 @@ classes and SQLAlchemy event callbacks are live despite grep misses (see earlier
 **Learning:** One B007 item from the 2026-12-25 entry is now fixed (delete_duplicates.py).
 Remaining for future runs: extract_and_cleanup_mbox.py lines 232 ('msg') and 276
 ('root_id'), invalidate_failed_tasks.py line 163 ('i'). Fix one per run.
+
+## 2026-12-30 - Unused root_id loop variable in extract_and_cleanup_mbox
+**Learning:** Fixed the 2026-12-28 `root_id` item (phase 3 now iterates
+`thread_groups.values()`). Remaining for future runs: extract_and_cleanup_mbox.py
+line 232 (`msg` in the phase-1 loop over `parsed_headers`; rename to `_msg`) and
+invalidate_failed_tasks.py line 163 (`i`). Fix one per run. Note: repo ruff config
+does not enable B007, so pre-commit stays green even with the remaining warnings.
