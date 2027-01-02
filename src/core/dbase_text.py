@@ -142,8 +142,9 @@ def read_fpt(file_path: str) -> str:
 
     captions: dict[bytes, list[bytes]] = {}  # The photo IDs of each caption
     photo_id = table.columns["ASSET_ID"][1] if "ASSET_ID" in table.columns else slice(0)
+    memo_columns = table.positions("M")  # Compute the slices once, not for every row
     for row in table.rows():
-        for column in table.positions("M"):
+        for column in memo_columns:
             if block := int.from_bytes(row[column], "little"):
                 memo = _read_memo(memos, block * block_size)
                 captions.setdefault(memo, []).append(row[photo_id])

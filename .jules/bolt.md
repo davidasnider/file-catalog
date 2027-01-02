@@ -170,3 +170,15 @@ src/ui/queries.py was already cached and batched; app_pages/files.py, details.py
 gallery.py and previews.py were audited this run and are clean. gpu_idle.py's polling
 loop is by design; scan_text_failures.py / find_locked_files.py / invalidate_failed_tasks.py
 are occasional CLI scripts with no N+1.
+
+## 2027-01-01 - read_fpt recomputed memo column slices per row
+**Learning:** `read_fpt` in `src/core/dbase_text.py` called `table.positions("M")`
+inside the per-row loop, rebuilding the slice list for every table row; `read_dbf`
+in the same file already hoisted its equivalent call. Hoisting it is a 2-line fix.
+The repo is otherwise very well optimized: scanner main loop, task_engine, FTS sync,
+UI queries and the LLM providers have all been audited by earlier runs. The only
+known remaining item is smart-filter JSON parses in app.py's list view (only run
+when a smart filter is selected).
+**Action:** Don't re-audit dbase_text.py's read_dbf/read_fpt hoisting; next run,
+check small core readers (file_text.py, email_text.py, office_text.py, legacy_text.py)
+for the same hoisting pattern before looking at scripts.
