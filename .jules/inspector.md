@@ -105,3 +105,16 @@ empty kwargs, and generate()'s json/json_schema/None response-format mapping. No
 generate() always passes `response_format=` explicitly to the client (possibly None),
 so assert on its value, not on absence. No new tests for get_context_window/
 get_max_output_tokens (one-liners reading config).
+
+## 2027-01-02 - gpu_idle.py direct branches covered
+**Learning:** `src/core/gpu_idle.py`'s `_get_json`, `gpu_percent`, `_model_is_loaded` and the
+APIStatusError mapping in `guard()` had no direct tests because test_idle_review.py patches `_get_json`
+away. Added tests/test_gpu_idle_gate.py (18 tests): URL building strips a trailing `/v1` and slash,
+OSError/ValueError -> ServerUnavailable with the path in the message, missing status keys raise,
+alias-or-id model matching, ioreg parsing (max over devices, 100 fallback), and guard() turning
+429/507 into ServerUnavailable while a 400 propagates. Patterns: patch `gpu_idle.urllib.request.urlopen`
+with a fake returning io.BytesIO(json); `subprocess.run` via SimpleNamespace(stdout=...);
+APIStatusError needs (message, response=MagicMock(status_code=N), body=None). Careful with
+`guard()`'s `llm.client = llm.client.with_options(...)` — hold a reference to the old client mock
+before calling guard, or its call log is orphaned. New test file exceeds the CI 150-line growth
+limit; commit needs `Test-Growth-Reason:`.
